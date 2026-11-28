@@ -80,24 +80,21 @@ dependencies {
     ksp("androidx.room:room-compiler:2.6.1")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    // GTFS-RT bindings need the FULL protobuf runtime (their generated code extends
-    // GeneratedMessage). Firebase ships the LITE runtime, whose classes also live
-    // inside protobuf-java — so keep one runtime (full 3.22.3) and exclude lite.
-    implementation("com.google.transit:gtfs-realtime-bindings:0.0.4") {
-        exclude(group = "com.google.protobuf", module = "protobuf-java")
-    }
-    implementation("com.google.protobuf:protobuf-java:3.22.3")
+    // NOTE (2026-11-29, crash fix): the GTFS-Realtime adapter + full protobuf
+    // runtime were REMOVED. GtfsRtAdapter was dead code (nothing ever called
+    // it), but its protobuf-java:3.22.3 forced the FULL com.google.protobuf
+    // .Timestamp (extends GeneratedMessage) into the APK while excluding
+    // Firebase's protolite-well-known-types (the LITE Timestamp, extends
+    // GeneratedMessageLite). Firestore 24.10.1 was compiled against the LITE
+    // Timestamp, so ART rejected WriteResponse.mergeCommitTime at verification
+    // ("register v1 has type Timestamp but expected GeneratedMessageLite")
+    // and the app crashed on launch the moment Firebase initialized. With
+    // the full runtime gone, Firebase's own lite runtime + lite well-known
+    // types resolve normally — DO NOT re-add protobuf-java or the global
+    // protobuf exclusions. If GTFS-RT is ever needed again, it must use a
+    // lite-compatible binding or a relocated (shaded) protobuf runtime.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
     implementation("androidx.work:work-runtime-ktx:2.9.0")
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
-}
-
-// One protobuf runtime only: the full jar already contains the lite classes
-// Firebase was compiled against, so drop the lite artifacts entirely.
-configurations {
-    all {
-        exclude(group = "com.google.protobuf", module = "protobuf-javalite")
-        exclude(group = "com.google.firebase", module = "protolite-well-known-types")
-    }
 }
