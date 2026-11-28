@@ -45,6 +45,7 @@ fun MapScreen(
     selectedCountryIso: String? = null,
     onCountrySelect: (Country?) -> Unit = {},
     onSearchTap: () -> Unit = {},
+    onAlarmsTap: () -> Unit = {},
     loadEta: (suspend (String) -> EtaResult?)? = null,
     onTrainClick: (TrainPosition) -> Unit = {},
     panToStation: LatLng? = null,
@@ -183,6 +184,14 @@ fun MapScreen(
                     .padding(horizontal = 14.dp, vertical = 18.dp)
             ) {
                 Text("🔍", color = Color.White)
+            }
+            Box(
+                modifier = Modifier
+                    .background(Color(0xF01B2436), RoundedCornerShape(16.dp))
+                    .clickable { onAlarmsTap() }
+                    .padding(horizontal = 14.dp, vertical = 18.dp)
+            ) {
+                Text("🔔", color = Color.White)
             }
         }
 
