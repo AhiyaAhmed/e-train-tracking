@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ই-ট্রেন ট্র্যাকিং</string>
+
+    <string name="nav_map">ম্যাপ</string>
+    <string name="nav_search">সার্চ</string>
+    <string name="nav_alarms">অ্যালার্ম</string>
+    <string name="nav_settings">সেটিংস</string>
+
+    <string name="search_hint">ট্রেনের নাম, নম্বর, স্টেশন…</string>
+    <string name="search_tab_trains">ট্রেন</string>
+    <string name="search_tab_stations">স্টেশন</string>
+    <string name="search_empty_prompt">এই ডিভাইসে ক্যাশ করা সব রুটের মধ্যে সার্চ করুন।</string>
+    <string name="search_no_trains">কোনো ট্রেন মেলেনি।</string>
+    <string name="search_no_stations">কোনো স্টেশন মেলেনি।</string>
+
+    <string name="sheet_next_stop">পরবর্তী স্টপ</string>
+    <string name="sheet_final_arrival">গন্তব্যে পৌঁছানো</string>
+    <string name="sheet_delay">বিলম্ব</string>
+    <string name="sheet_confidence">পূর্বাভাসের নির্ভরযোগ্যতা</string>
+    <string name="sheet_progress_unavailable">যাত্রার অগ্রগতি নেই — রুট ডেটা অনুপস্থিত</string>
+    <string name="sheet_data_unavailable">তথ্য নেই</string>
+    <string name="sheet_data_unavailable_body">এই ট্রেনের নির্ভরযোগ্য অবস্থান বা সময়সূচি নেই।</string>
+    <string name="sheet_estimate_footer">আনুমানিক সময় রেলওয়ের অফিসিয়াল ঘোষণা নয়।</string>
+
+    <string name="status_official_live">অফিসিয়াল লাইভ</string>
+    <string name="status_community_live">কমিউনিটি লাইভ</string>
+    <string name="status_schedule_estimated">সময়সূচি-ভিত্তিক</string>
+    <string name="status_stale">পুরোনো তথ্য</string>
+    <string name="status_unavailable">তথ্য নেই</string>
+
+    <string name="eta_basis_gps">ETA: জিপিএস</string>
+    <string name="eta_basis_community">ETA: কমিউনিটি</string>
+    <string name="eta_basis_timetable">ETA: সময়সূচি</string>
+
+    <string name="delay_on_time">সময়মতো</string>
+    <string name="delay_late">%1$d মিনিট দেরি</string>
+    <string name="delay_early">%1$d মিনিট আগে</string>
+
+    <string name="action_close">বন্ধ</string>
+    <string name="action_details">বিস্তারিত</string>
+    <string name="action_cancel">বাতিল</string>
+    <string name="action_retry">আবার চেষ্টা</string>
+    <string name="action_set_alarm">অ্যালার্ম সেট</string>
+    <string name="action_back">পিছনে</string>
+    <string name="action_show_on_map">ম্যাপে দেখান</string>
+
+    <string name="alarm_title">স্টেশন অ্যালার্ম</string>
+    <string name="alarm_alert_before">%1$s-এর আগে সতর্ক করুন</string>
+    <string name="alarm_within_km">%1$d কিমি-র মধ্যে এলে</string>
+    <string name="alarm_minutes_before">অথবা পৌঁছানোর %1$d মিনিট আগে</string>
+    <string name="alarm_saved">অ্যালার্ম সেট হয়েছে</string>
+    <string name="alarm_service_title">স্টেশন অ্যালার্ম চালু</string>
+    <string name="alarm_service_body">আপনার স্টেশনের অপেক্ষায়</string>
+    <string name="alarm_approaching">%1$s কাছে আসছে</string>
+    <string name="alarm_approaching_body">%1$d মি বাকি — %2$s</string>
+    <string name="alarm_manager_title">আমার স্টেশন অ্যালার্ম</string>
+    <string name="alarm_manager_empty">এখনো কোনো অ্যালার্ম নেই। ট্রেন খুলে যেকোনো স্টপে বেল আইকনে ট্যাপ করুন।</string>
+    <string name="alarm_manager_delete">মুছুন</string>
+    <string name="alarm_manager_triggered">বেজে গেছে</string>
+
+    <string name="gps_status_synced">সব সিঙ্ক হয়েছে</string>
+    <string name="gps_status_pending">%1$dটি রিপোর্ট বাকি</string>
+    <string name="gps_sharing_title">কমিউনিটি জিপিএস</string>
+
+    <string name="settings_title">সেটিংস</string>
+    <string name="settings_language">ভাষা</string>
+    <string name="settings_language_system">ডিভাইসের ভাষা ব্যবহার করুন</string>
+    <string name="settings_about">সম্পর্কে</string>
+    <string name="settings_about_body">ই-ট্রেন ট্র্যাকিং অফিসিয়াল ফিড, যাচাই করা কমিউনিটি জিপিএস এবং সময়সূচি-ভিত্তিক অনুমান থেকে তথ্য দেখায়। সব ট্রেনের লাইভ কভারেজ নেই।</string>
+
+    <string name="coverage_live_gps">লাইভ জিপিএস</string>
+    <string name="coverage_partial_live">আংশিক লাইভ</string>
+    <string name="coverage_timetable_only">শুধু সময়সূচি</string>
+    <string name="coverage_community_only">শুধু কমিউনিটি</string>
+    <string name="coverage_no_data">তথ্য নেই</string>
+    <string name="country_all">সব দেশ</string>
+    <string name="country_search_hint">দেশ বা কোড সার্চ করুন</string>
+</resources>
