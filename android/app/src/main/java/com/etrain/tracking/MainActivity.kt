@@ -36,6 +36,7 @@ import com.etrain.tracking.data.repo.TrainRepository
 import com.etrain.tracking.data.routes.RouteLoader
 import com.etrain.tracking.data.search.TrainSearchRepository
 import com.etrain.tracking.ui.AlarmManagerScreen
+import com.etrain.tracking.ui.SettingsScreen
 import com.etrain.tracking.ui.CrashReportActivity
 import com.etrain.tracking.ui.MapScreen
 import com.etrain.tracking.ui.SearchScreen
@@ -191,6 +192,7 @@ private fun AppRoot(
     val ctx = LocalContext.current
     var language by remember { mutableStateOf(LocaleStore.effective(ctx)) }
     var showAlarms by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
 
     fun applyLanguage(lang: AppLanguage) {
         LocaleStore.save(ctx, lang)
@@ -304,6 +306,9 @@ private fun AppRoot(
                         }
                     )
                 }
+                showSettings -> {
+                    SettingsScreen(onBack = { showSettings = false })
+                }
                 showSearch -> {
                     SearchScreen(
                         searchRepo = searchRepo,
@@ -333,6 +338,7 @@ private fun AppRoot(
                         onCountrySelect = { selectedCountry = it },
                         onSearchTap = { showSearch = true },
                         onAlarmsTap = { showAlarms = true },
+                        onSettingsTap = { showSettings = true },
                         loadEta = { trainId -> repo.getETA(trainId) },
                         onTrainClick = { },
                         panToStation = panToStation,
