@@ -8,11 +8,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.etrain.tracking.R
 import com.etrain.tracking.data.eta.EtaBasis
 import com.etrain.tracking.data.eta.EtaResult
 import com.etrain.tracking.data.eta.StationEta
@@ -36,20 +38,40 @@ private val Grey = Color(0xFF94A3B8)
 private data class Chip(val label: String, val color: Color)
 
 /** Live status of the train itself. Must never be hidden from the user. */
-private fun statusChip(level: TrackingLevel): Chip = when (level) {
-    TrackingLevel.OFFICIAL_LIVE -> Chip("OFFICIAL LIVE", Emerald)
-    TrackingLevel.COMMUNITY_LIVE -> Chip("COMMUNITY LIVE", Blue)
-    TrackingLevel.SCHEDULE_ESTIMATED -> Chip("SCHEDULE ESTIMATED", Amber)
-    TrackingLevel.STALE_DATA -> Chip("STALE DATA", Orange)
-    TrackingLevel.NOT_AVAILABLE -> Chip("DATA NOT AVAILABLE", Grey)
+private fun statusColor(level: TrackingLevel): Color = when (level) {
+    TrackingLevel.OFFICIAL_LIVE -> Emerald
+    TrackingLevel.COMMUNITY_LIVE -> Blue
+    TrackingLevel.SCHEDULE_ESTIMATED -> Amber
+    TrackingLevel.STALE_DATA -> Orange
+    TrackingLevel.NOT_AVAILABLE -> Grey
 }
 
+@Composable
+private fun statusLabel(level: TrackingLevel): String = stringResource(
+    when (level) {
+        TrackingLevel.OFFICIAL_LIVE -> R.string.status_official_live
+        TrackingLevel.COMMUNITY_LIVE -> R.string.status_community_live
+        TrackingLevel.SCHEDULE_ESTIMATED -> R.string.status_schedule_estimated
+        TrackingLevel.STALE_DATA -> R.string.status_stale
+        TrackingLevel.NOT_AVAILABLE -> R.string.status_unavailable
+    }
+)
+
 /** How the arrival estimate was produced — separate concept from live status. */
-private fun basisChip(basis: EtaBasis): Chip = when (basis) {
-    EtaBasis.OFFICIAL_GPS -> Chip("ETA: GPS", Emerald)
-    EtaBasis.COMMUNITY_GPS -> Chip("ETA: COMMUNITY", Blue)
-    EtaBasis.SCHEDULE_ONLY -> Chip("ETA: TIMETABLE", Amber)
+private fun basisColor(basis: EtaBasis): Color = when (basis) {
+    EtaBasis.OFFICIAL_GPS -> Emerald
+    EtaBasis.COMMUNITY_GPS -> Blue
+    EtaBasis.SCHEDULE_ONLY -> Amber
 }
+
+@Composable
+private fun basisLabel(basis: EtaBasis): String = stringResource(
+    when (basis) {
+        EtaBasis.OFFICIAL_GPS -> R.string.eta_basis_gps
+        EtaBasis.COMMUNITY_GPS -> R.string.eta_basis_community
+        EtaBasis.SCHEDULE_ONLY -> R.string.eta_basis_timetable
+    }
+)
 
 private val ClockFmt = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
 
@@ -79,7 +101,6 @@ fun TrainSheet(
     onOpenDetails: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val status = statusChip(train.level)
     val windowMin = eta?.arrivalWindowSeconds?.div(60) ?: 0
 
     Surface(
@@ -134,8 +155,8 @@ fun TrainSheet(
 
             // ---- status + basis chips ----
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatusPill(status.label, status.color)
-                eta?.let { StatusPill(basisChip(it.basis).label, basisChip(it.basis).color) }
+                StatusPill(statusLabel(train.level), statusColor(train.level))
+                eta?.let { StatusPill(basisLabel(it.basis), basisColor(it.basis)) }
             }
 
             Spacer(Modifier.height(16.dp))
