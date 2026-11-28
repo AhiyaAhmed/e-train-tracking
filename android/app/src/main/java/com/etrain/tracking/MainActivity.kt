@@ -1,0 +1,318 @@
+package com.etrain.tracking
+
+import android.Manifest
+import android.content.Intent
+import android.os.Bundle
+import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.lifecycleScope
+import com.etrain.tracking.data.adapters.DigitrafficAdapter
+import com.etrain.tracking.data.adapters.RailAdapter
+import com.etrain.tracking.data.country.Country
+import com.etrain.tracking.data.country.CountryRepository
+import com.etrain.tracking.data.db.AppDatabase
+import com.etrain.tracking.data.db.RoomTrainCache
+import com.etrain.tracking.data.eta.EtaResult
+import com.etrain.tracking.data.model.RailRoute
+import com.etrain.tracking.data.model.TrainPosition
+import com.etrain.tracking.data.repo.TrainRepository
+import com.etrain.tracking.data.routes.RouteLoader
+import com.etrain.tracking.data.search.TrainSearchRepository
+import com.etrain.tracking.ui.CrashReportActivity
+import com.etrain.tracking.ui.MapScreen
+import com.etrain.tracking.ui.SearchScreen
+import com.etrain.tracking.ui.TrainDetailsScreen
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import org.maplibre.android.MapLibre
+import org.maplibre.android.WellKnownTileServer
+import org.maplibre.android.geometry.LatLng
+import java.util.concurrent.TimeUnit
+
+private val ETrainColors = darkColorScheme(
+    primary = Color(0xFF34D399),   // emerald
+    onPrimary = Color(0xFF04121A),
+    secondary = Color(0xFF60A5FA),
+    background = Color(0xFF0A1020), // navy
+    onBackground = Color(0xFFF1F5F9),
+    surface = Color(0xFF141B2B),
+    onSurface = Color(0xFFF1F5F9),
+    error = Color(0xFFF97316)
+)
+
+class MainActivity : ComponentActivity() {
+
+    private lateinit var http: OkHttpClient
+    private lateinit var repo: TrainRepository
+
+    // Location permission is only requested when the user opts into community GPS.
+    private val locationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            // Phase 4: forward to foreground service only if granted
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // Diagnostic: if the app crashes, show the stack trace on screen
+        // (CrashReportActivity) instead of just dying, so the user can
+        // screenshot it and send it to Muse. Remove once the launch crash
+        // is fixed.
+        Thread.setDefaultUncaughtExceptionHandler { _, e ->
+            val trace = Log.getStackTraceString(e)
+            try {
+                val intent = Intent(this, CrashReportActivity::class.java).apply {
+                    putExtra(CrashReportActivity.EXTRA_TRACE, trace)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                }
+                startActivity(intent)
+            } catch (_: Exception) {
+                // Even the report screen cannot start — let the process die.
+            }
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }
+
+        // MapLibre 11.x REQUIRES this before any MapView is created —
+        // without it MapView's constructor throws
+        // MapLibreConfigurationException and the app dies on launch
+        // (found from the crash-report screenshot 2026-11-28 18:39).
+        // No API key needed: the demo style URL is fully qualified.
+        // NOTE: the tile-server arg must NOT be null — build #8 passed
+        // null and crashed with NPE in TileServerOptions.get
+        // (screenshot 2026-11-28 18:59). MapLibre is the SDK default.
+        MapLibre.getInstance(this, null, WellKnownTileServer.MapLibre)
+
+        // No Firebase project / google-services.json yet: initializeApp returns
+        // null and getInstance() would throw. Run without Firestore until the
+        // project exists — Room cache + Digitraffic keep the map working.
+        if (FirebaseApp.getApps(this).isEmpty()) FirebaseApp.initializeApp(this)
+        val firestore = FirebaseApp.getApps(this).firstOrNull()
+            ?.let { FirebaseFirestore.getInstance(it) }
+
+        http = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
+
+        val adapters: List<RailAdapter> = listOf(
+            DigitrafficAdapter(http)
+            // Add GTFS-RT / other adapters here, or load dynamically from
+            // Firestore `dataSources` (Phase 2 dynamic loader).
+        )
+
+        val db = AppDatabase.get(this)
+        val routeLoader = RouteLoader(
+            firestore = firestore,
+            dao = db.routeDao()
+        )
+        repo = TrainRepository(
+            adapters = adapters,
+            cache = RoomTrainCache(db.trainPositionDao()),
+            routeLoader = routeLoader
+        )
+        val searchRepo = TrainSearchRepository(routeLoader)
+
+        val countryRepo = CountryRepository(
+            firestore = firestore,
+            dao = db.countryDao()
+        )
+
+        // Anonymous sign-in so Firestore rules with isSignedIn() work.
+        // Replace with real sign-in UI in Phase 1 completion.
+        if (firestore != null && FirebaseAuth.getInstance().currentUser == null) {
+            FirebaseAuth.getInstance().signInAnonymously()
+                .addOnFailureListener {
+                    // Offline first launch: app still works from Room cache.
+                }
+        }
+
+        // Optional: push source health to Firestore (admin dashboard reads this).
+        // FirebaseFirestore.getInstance().collection("sourceHealth") ...
+
+        setContent {
+            MaterialTheme(colorScheme = ETrainColors) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    AppRoot(
+                        repo = repo,
+                        countryRepo = countryRepo,
+                        searchRepo = searchRepo,
+                        onRequestLocation = {
+                            locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        http.dispatcher.executorService.shutdown()
+    }
+}
+
+@Composable
+private fun AppRoot(
+    repo: TrainRepository,
+    countryRepo: CountryRepository,
+    searchRepo: TrainSearchRepository,
+    onRequestLocation: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var countries by remember { mutableStateOf<List<Country>>(emptyList()) }
+    var selectedCountry by remember { mutableStateOf<Country?>(null) }
+    var liveTrains by remember { mutableStateOf<List<TrainPosition>>(emptyList()) }
+    var scheduledTrains by remember { mutableStateOf<List<TrainPosition>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var sourceError by remember { mutableStateOf<String?>(null) }
+    var showSearch by remember { mutableStateOf(false) }
+    var detailsRoute by remember { mutableStateOf<RailRoute?>(null) }
+    var detailsEta by remember { mutableStateOf<EtaResult?>(null) }
+    var panToStation by remember { mutableStateOf<LatLng?>(null) }
+
+    // 1) Initial load: cache-first, then countries, then live refresh
+    LaunchedEffect(Unit) {
+        // Step 1: offline-first — show cached data before touching the network
+        val cachedTrains = withContext(Dispatchers.IO) {
+            runCatching { repo.cache.readAll() }.getOrDefault(emptyList())
+        }.map { it.downgradeIfStale() }.filter { it.isDisplayable }
+
+        if (cachedTrains.isNotEmpty()) {
+            liveTrains = cachedTrains
+            loading = false
+        }
+
+        // Step 2: countries (CountryRepository নিজেই cache-first)
+        countries = runCatching { countryRepo.countries() }.getOrDefault(emptyList())
+
+        // Step 3: network refresh — failure keeps the cached view
+        runCatching {
+            val (fresh, health) = repo.refreshAll()
+            liveTrains = repo.forDisplay(fresh)
+            sourceError = health.filter { !it.ok }
+                .map { "${it.sourceId}: ${it.error}" }
+                .takeIf { it.isNotEmpty() }?.joinToString()
+        }.onFailure {
+            sourceError = it.message
+        }
+
+        // Search index prewarm (BD + FI routes cached for cold search)
+        runCatching { searchRepo.prewarm() }
+
+        loading = false
+    }
+
+    // 1b) Live refresh: re-fetch positions every 30s so the dots move
+    // (added 2026-11-28 19:21 — previously the feed was fetched once).
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            runCatching {
+                val (fresh, _) = repo.refreshAll()
+                liveTrains = repo.forDisplay(fresh)
+            }
+        }
+    }
+
+    // 2) When a country is picked, fetch schedule-estimated positions
+    LaunchedEffect(selectedCountry?.iso) {
+        scheduledTrains = selectedCountry?.let { c ->
+            runCatching { repo.scheduledTrainsFor(c.iso) }.getOrDefault(emptyList())
+        } ?: emptyList()
+    }
+
+    // 3) Merge for map
+    val visibleTrains = remember(liveTrains, scheduledTrains, selectedCountry) {
+        val merged = liveTrains + scheduledTrains
+        if (selectedCountry == null) merged
+        else merged.filter { it.countryIso == selectedCountry!!.iso }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        if (loading && liveTrains.isEmpty()) {
+            CircularProgressIndicator(
+                modifier = Modifier.align(Alignment.Center),
+                color = MaterialTheme.colorScheme.primary
+            )
+        } else {
+            when {
+                detailsRoute != null -> {
+                    TrainDetailsScreen(
+                        route = detailsRoute!!,
+                        eta = detailsEta,
+                        onBack = {
+                            detailsRoute = null
+                            detailsEta = null
+                        },
+                        onShowOnMap = {
+                            detailsRoute = null
+                            detailsEta = null
+                        }
+                    )
+                }
+                showSearch -> {
+                    SearchScreen(
+                        searchRepo = searchRepo,
+                        countryIso = selectedCountry?.iso,
+                        onClose = { showSearch = false },
+                        onTrainSelected = { result ->
+                            showSearch = false
+                            scope.launch {
+                                val route = searchRepo.loadRoute(result.trainId)
+                                if (route != null) {
+                                    detailsRoute = route
+                                    detailsEta = repo.getETA(route)
+                                }
+                            }
+                        },
+                        onStationSelected = { lat, lon, name ->
+                            showSearch = false
+                            panToStation = LatLng(lat, lon)
+                        }
+                    )
+                }
+                else -> {
+                    MapScreen(
+                        trains = visibleTrains,
+                        countries = countries,
+                        selectedCountryIso = selectedCountry?.iso,
+                        onCountrySelect = { selectedCountry = it },
+                        onSearchTap = { showSearch = true },
+                        loadEta = { trainId -> repo.getETA(trainId) },
+                        onTrainClick = { },
+                        panToStation = panToStation,
+                        onPanComplete = { panToStation = null }
+                    )
+                }
+            }
+        }
+        sourceError?.let {
+            Text(
+                "Some sources unavailable",
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
+    }
+}
