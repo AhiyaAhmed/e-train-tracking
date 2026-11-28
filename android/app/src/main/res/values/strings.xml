@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">E-Train Tracking</string>
+
+    <string name="nav_map">Map</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_alarms">Alarms</string>
+    <string name="nav_settings">Settings</string>
+
+    <string name="search_hint">Train name, number, station…</string>
+    <string name="search_tab_trains">Trains</string>
+    <string name="search_tab_stations">Stations</string>
+    <string name="search_empty_prompt">Search across every route cached on this device.</string>
+    <string name="search_no_trains">No trains matched.</string>
+    <string name="search_no_stations">No stations matched.</string>
+
+    <string name="sheet_next_stop">NEXT STOP</string>
+    <string name="sheet_final_arrival">Final arrival</string>
+    <string name="sheet_delay">Delay</string>
+    <string name="sheet_confidence">Prediction confidence</string>
+    <string name="sheet_progress_unavailable">Journey progress unavailable — route data missing</string>
+    <string name="sheet_data_unavailable">DATA NOT AVAILABLE</string>
+    <string name="sheet_data_unavailable_body">No reliable position or timetable for this train.</string>
+    <string name="sheet_estimate_footer">Estimated times are not official railway announcements.</string>
+
+    <string name="status_official_live">OFFICIAL LIVE</string>
+    <string name="status_community_live">COMMUNITY LIVE</string>
+    <string name="status_schedule_estimated">SCHEDULE ESTIMATED</string>
+    <string name="status_stale">STALE DATA</string>
+    <string name="status_unavailable">DATA NOT AVAILABLE</string>
+
+    <string name="eta_basis_gps">ETA: GPS</string>
+    <string name="eta_basis_community">ETA: COMMUNITY</string>
+    <string name="eta_basis_timetable">ETA: TIMETABLE</string>
+
+    <string name="delay_on_time">On time</string>
+    <string name="delay_late">%1$d min late</string>
+    <string name="delay_early">%1$d min early</string>
+
+    <string name="action_close">Close</string>
+    <string name="action_details">Details</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_retry">Retry now</string>
+    <string name="action_set_alarm">Set alarm</string>
+    <string name="action_back">Back</string>
+    <string name="action_show_on_map">Show on map</string>
+
+    <string name="alarm_title">Station alarm</string>
+    <string name="alarm_alert_before">Alert me before %1$s</string>
+    <string name="alarm_within_km">When within %1$d km</string>
+    <string name="alarm_minutes_before">Or %1$d min before arrival</string>
+    <string name="alarm_saved">Alarm set</string>
+    <string name="alarm_service_title">Station alarm active</string>
+    <string name="alarm_service_body">Watching for your stop</string>
+    <string name="alarm_approaching">Approaching %1$s</string>
+    <string name="alarm_approaching_body">%1$d m to go — %2$s</string>
+    <string name="alarm_manager_title">My station alarms</string>
+    <string name="alarm_manager_empty">No alarms yet. Open a train and tap the bell on any stop.</string>
+    <string name="alarm_manager_delete">Delete</string>
+    <string name="alarm_manager_triggered">Triggered</string>
+
+    <string name="gps_status_synced">All synced</string>
+    <string name="gps_status_pending">%1$d pending report(s)</string>
+    <string name="gps_sharing_title">Community GPS</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">Use device language</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_body">E-Train Tracking shows data from official feeds, verified community GPS, and timetable estimates. Not every train has live coverage.</string>
+
+    <string name="coverage_live_gps">Live GPS</string>
+    <string name="coverage_partial_live">Partial live</string>
+    <string name="coverage_timetable_only">Timetable only</string>
+    <string name="coverage_community_only">Community only</string>
+    <string name="coverage_no_data">No data</string>
+    <string name="country_all">All countries</string>
+    <string name="country_search_hint">Search country or code</string>
+</resources>
