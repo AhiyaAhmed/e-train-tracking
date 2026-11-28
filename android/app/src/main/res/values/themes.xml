@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Activity theme for a 100% Compose app. The Compose material3 library does NOT
+  ship XML View themes (Theme.Material3.* lives in com.google.android.material,
+  which this app does not depend on), so the theme inherits from the framework
+  Material theme and matches the app's dark navy background to avoid a light
+  flash before Compose draws.
+-->
+<resources>
+    <style name="Theme.ETrain" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF0A1020</item>
+        <item name="android:statusBarColor">#FF0A1020</item>
+        <item name="android:navigationBarColor">#FF0A1020</item>
+    </style>
+</resources>
