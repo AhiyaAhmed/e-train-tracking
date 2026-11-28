@@ -1,6 +1,7 @@
 package com.etrain.tracking
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
@@ -18,7 +19,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.lifecycleScope
+import com.etrain.tracking.core.i18n.AppLanguage
+import com.etrain.tracking.core.i18n.LocaleStore
 import com.etrain.tracking.data.adapters.DigitrafficAdapter
 import com.etrain.tracking.data.adapters.RailAdapter
 import com.etrain.tracking.data.country.Country
@@ -31,6 +35,7 @@ import com.etrain.tracking.data.model.TrainPosition
 import com.etrain.tracking.data.repo.TrainRepository
 import com.etrain.tracking.data.routes.RouteLoader
 import com.etrain.tracking.data.search.TrainSearchRepository
+import com.etrain.tracking.ui.AlarmManagerScreen
 import com.etrain.tracking.ui.CrashReportActivity
 import com.etrain.tracking.ui.MapScreen
 import com.etrain.tracking.ui.SearchScreen
@@ -60,6 +65,10 @@ private val ETrainColors = darkColorScheme(
 )
 
 class MainActivity : ComponentActivity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleStore.wrapWithSaved(newBase))
+    }
 
     private lateinit var http: OkHttpClient
     private lateinit var repo: TrainRepository
@@ -179,6 +188,16 @@ private fun AppRoot(
     onRequestLocation: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    var language by remember { mutableStateOf(LocaleStore.effective(ctx)) }
+    var showAlarms by remember { mutableStateOf(false) }
+
+    fun applyLanguage(lang: AppLanguage) {
+        LocaleStore.save(ctx, lang)
+        language = lang
+        (ctx as? android.app.Activity)?.recreate()
+    }
+
     var countries by remember { mutableStateOf<List<Country>>(emptyList()) }
     var selectedCountry by remember { mutableStateOf<Country?>(null) }
     var liveTrains by remember { mutableStateOf<List<TrainPosition>>(emptyList()) }
@@ -270,6 +289,21 @@ private fun AppRoot(
                         }
                     )
                 }
+                showAlarms -> {
+                    AlarmManagerScreen(
+                        onBack = { showAlarms = false },
+                        onOpenTrain = { trainId ->
+                            showAlarms = false
+                            scope.launch {
+                                val route = searchRepo.loadRoute(trainId)
+                                if (route != null) {
+                                    detailsRoute = route
+                                    detailsEta = repo.getETA(route)
+                                }
+                            }
+                        }
+                    )
+                }
                 showSearch -> {
                     SearchScreen(
                         searchRepo = searchRepo,
@@ -298,6 +332,7 @@ private fun AppRoot(
                         selectedCountryIso = selectedCountry?.iso,
                         onCountrySelect = { selectedCountry = it },
                         onSearchTap = { showSearch = true },
+                        onAlarmsTap = { showAlarms = true },
                         loadEta = { trainId -> repo.getETA(trainId) },
                         onTrainClick = { },
                         panToStation = panToStation,
