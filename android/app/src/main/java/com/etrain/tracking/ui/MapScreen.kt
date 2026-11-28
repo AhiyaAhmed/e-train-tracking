@@ -1,5 +1,8 @@
 package com.etrain.tracking.ui
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,18 +27,30 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
-import org.maplibre.android.style.layers.CircleLayer
-import org.maplibre.android.style.layers.PropertyFactory.circleColor
-import org.maplibre.android.style.layers.PropertyFactory.circleRadius
-import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
-import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.FillExtrusionLayer
+import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionBase
+import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionColor
+import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionHeight
+import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionOpacity
+import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
+import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
+import org.maplibre.android.style.layers.PropertyFactory.iconImage
+import org.maplibre.android.style.layers.PropertyFactory.iconRotate
+import org.maplibre.android.style.layers.PropertyFactory.iconSize
+import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 
-/** Free style, no API key required. Swap to your own PMTiles/MapTiler in production. */
-private const val DEMO_STYLE = "https://demotiles.maplibre.org/style.json"
+/**
+ * OpenFreeMap "dark" style — free, no API key, real streets/roads/labels.
+ * Matches the app's dark navy theme; the old MapLibre demo style was a bare
+ * test basemap (that is why the map looked empty). Swap to your own
+ * PMTiles/MapTiler in production if you ever want to.
+ */
+private const val BASE_STYLE = "https://tiles.openfreemap.org/styles/dark"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,17 +99,21 @@ fun MapScreen(
         }
     }
 
-    // Train dots (added 2026-11-28 19:21 — the map never drew them:
-    // trains were fetched and passed in, but no layer existed, so the
-    // map showed zero dots even though the feed had 139 live trains).
-    // Green circles, refreshed whenever the visible list changes.
+    // Train markers + 3D buildings (added 2026-11-29 — build #14).
+    // Trains used to be plain green dots on the bare demo basemap; now they
+    // are train icons (rotated by bearing when the feed provides one) on the
+    // OpenFreeMap dark style, and buildings extrude in 3D when tilted.
     // getStyle queues the callback until the style is loaded.
     LaunchedEffect(visible, mapRef) {
         val map = mapRef ?: return@LaunchedEffect
         map.getStyle { style ->
             val features = visible
                 .filter { it.lat != null && it.lon != null }
-                .map { Feature.fromGeometry(Point.fromLngLat(it.lon!!, it.lat!!)) }
+                .map {
+                    val f = Feature.fromGeometry(Point.fromLngLat(it.lon!!, it.lat!!))
+                    it.bearing?.let { b -> f.addNumberProperty("bearing", b) }
+                    f
+                }
             val fc = FeatureCollection.fromFeatures(features)
             val existing = style.getSourceAs<GeoJsonSource>("trains-src")
             if (existing != null) {
@@ -103,24 +122,74 @@ fun MapScreen(
                 val source = GeoJsonSource("trains-src")
                 source.setGeoJson(fc)
                 style.addSource(source)
+                try {
+                    style.addImage("train-icon", makeTrainIcon())
+                } catch (_: Exception) {
+                    // Image already registered (style reloaded) — reuse it.
+                }
                 style.addLayer(
-                    CircleLayer("trains-layer", "trains-src").withProperties(
-                        circleColor("#34D399"),
-                        circleRadius(6f),
-                        circleStrokeColor("#FFFFFF"),
-                        circleStrokeWidth(1.5f)
+                    SymbolLayer("trains-layer", "trains-src").withProperties(
+                        iconImage("train-icon"),
+                        iconSize(
+                            Expression.interpolate(
+                                Expression.exponential(1.5f),
+                                Expression.zoom(),
+                                Expression.stop(5, 0.35f),
+                                Expression.stop(10, 0.7f),
+                                Expression.stop(14, 1.0f)
+                            )
+                        ),
+                        iconRotate(
+                            Expression.coalesce(
+                                Expression.get("bearing"),
+                                Expression.literal(0)
+                            )
+                        ),
+                        iconAllowOverlap(true),
+                        iconIgnorePlacement(true)
                     )
                 )
             }
+            // 3D buildings: extrude the style's building footprints so the
+            // tilt/3D button shows real depth. Inserted below the first
+            // symbol layer so street labels stay on top.
+            if (style.getLayer("3d-buildings") == null) {
+                val buildings = FillExtrusionLayer("3d-buildings", "openmaptiles")
+                    .withSourceLayer("building")
+                    .withProperties(
+                        fillExtrusionColor("#3B4A63"),
+                        fillExtrusionHeight(
+                            Expression.coalesce(
+                                Expression.get("render_height"),
+                                Expression.get("height"),
+                                Expression.literal(12)
+                            )
+                        ),
+                        fillExtrusionBase(
+                            Expression.coalesce(
+                                Expression.get("render_min_height"),
+                                Expression.get("min_height"),
+                                Expression.literal(0)
+                            )
+                        ),
+                        fillExtrusionOpacity(0.9f)
+                    )
+                try {
+                    style.addLayerBelow(buildings, "water_name")
+                } catch (_: Exception) {
+                    style.addLayer(buildings)
+                }
+            }
         }
     }
+
 
     Box(Modifier.fillMaxSize()) {
         MaplibreView(
             modifier = Modifier.fillMaxSize(),
             onMapReady = { map ->
                 mapRef = map
-                map.setStyle(Style.Builder().fromUri(DEMO_STYLE))
+                map.setStyle(Style.Builder().fromUri(BASE_STYLE))
                 map.cameraPosition = CameraPosition.Builder()
                     .target(LatLng(60.17, 24.94))
                     .zoom(6.0).tilt(55.0).build()
@@ -252,6 +321,36 @@ fun MapScreen(
             }
         }
     }
+}
+
+/** Train marker: dark badge with a green ring and a train glyph. */
+private fun makeTrainIcon(): Bitmap {
+    val size = 112
+    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bmp)
+    val bg = Paint().apply {
+        isAntiAlias = true
+        color = android.graphics.Color.parseColor("#1B2436")
+        style = Paint.Style.FILL
+    }
+    canvas.drawCircle(size / 2f, size / 2f, size / 2f - 4f, bg)
+    val ring = Paint().apply {
+        isAntiAlias = true
+        color = android.graphics.Color.parseColor("#34D399")
+        style = Paint.Style.STROKE
+        strokeWidth = 6f
+    }
+    canvas.drawCircle(size / 2f, size / 2f, size / 2f - 4f, ring)
+    val glyph = Paint().apply {
+        isAntiAlias = true
+        textSize = 62f
+        textAlign = Paint.Align.CENTER
+        color = android.graphics.Color.WHITE
+    }
+    val fm = glyph.fontMetrics
+    val y = size / 2f - (fm.ascent + fm.descent) / 2f
+    canvas.drawText("\uD83D\uDE86", size / 2f, y, glyph)
+    return bmp
 }
 
 @Composable
