@@ -1,9 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    // TEMPORARILY DISABLED 2026-11-28: google-services.json is not in the project yet.
-    // The plugin fails the build without it. Restore this line when the file arrives.
-    // id("com.google.gms.google-services")
+    id("com.google.gms.google-services")
     id("com.google.devtools.ksp") version "1.9.22-1.0.17"
 }
 
