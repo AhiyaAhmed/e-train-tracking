@@ -20,26 +20,43 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      # android-actions/setup-android@v3 is broken: it runs `sdkmanager tools`
+      # and the `tools` package no longer exists. Install the SDK manually.
+      # (Same fix as the AHIYA-SEO-PRO repo, where this pattern builds green.)
+      - name: Install Android SDK
+        run: |
+          ANDROID_SDK_ROOT="$HOME/android-sdk"
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
+          cd "$ANDROID_SDK_ROOT/cmdline-tools"
+          curl -sSLO https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q commandlinetools-linux-11076708_latest.zip -d tmp
+          mv tmp/cmdline-tools latest
+          rm -rf tmp commandlinetools-linux-11076708_latest.zip
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - uses: gradle/actions/setup-gradle@v3
 
-      - name: Write google-services.json
-        run: echo "${{ secrets.GOOGLE_SERVICES_JSON }}" > app/google-services.json
+      # The repo's local.properties points sdk.dir at the builder's own
+      # machine (/home/hatch/android-sdk), which does not exist on the
+      # runner. Point it at the SDK installed above instead.
+      - name: Point local.properties at the runner SDK
+        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
 
-      - name: Decode keystore
+      # Build the debug APK (same as the local builds #1-#10). The old
+      # release build needed secrets that do not exist (GOOGLE_SERVICES_JSON,
+      # KEYSTORE_*), so it could never pass. The gradlew file loses its
+      # executable bit on web upload, so chmod it here before running it.
+      - name: Build debug APK
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release.keystore
-
-      - name: Build release APK
-        env:
-          KEYSTORE_PATH: ../release.keystore
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --no-daemon
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
-          name: etrain-release-apk
-          path: android/app/build/outputs/apk/release/*.apk
+          name: etrain-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
