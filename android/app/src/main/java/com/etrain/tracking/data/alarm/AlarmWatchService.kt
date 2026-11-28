@@ -21,6 +21,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.etrain.tracking.MainActivity
+import com.etrain.tracking.R
 import com.etrain.tracking.data.model.GeoMath
 import com.etrain.tracking.data.model.GeoPoint
 import kotlinx.coroutines.CoroutineScope
@@ -93,8 +94,8 @@ class AlarmWatchService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val n = NotificationCompat.Builder(this, CH_SERVICE)
-            .setContentTitle("Station alarm active")
-            .setContentText("Watching for your stop")
+            .setContentTitle(getString(R.string.alarm_service_title))
+            .setContentText(getString(R.string.alarm_service_body))
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentIntent(content)
             .setOngoing(true)
@@ -152,8 +153,10 @@ class AlarmWatchService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val note = NotificationCompat.Builder(this, CH_ALERT)
-            .setContentTitle("Approaching ${alarm.stationName}")
-            .setContentText("${distM.toInt()} m to go — ${alarm.trainName}")
+            .setContentTitle(getString(R.string.alarm_approaching, alarm.stationName))
+            .setContentText(
+                getString(R.string.alarm_approaching_body, distM.toInt(), alarm.trainName)
+            )
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentIntent(content)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
