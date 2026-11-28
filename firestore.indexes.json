@@ -1,0 +1,21 @@
+{
+  "indexes": [
+    { "collectionGroup": "globalLivePositions",
+      "queryScope": "COLLECTION",
+      "fields": [{ "fieldPath": "countryIso", "order": "ASCENDING" },
+                 { "fieldPath": "observedAtUtc", "order": "DESCENDING" }] },
+    { "collectionGroup": "globalLivePositions",
+      "queryScope": "COLLECTION",
+      "fields": [{ "fieldPath": "level", "order": "ASCENDING" },
+                 { "fieldPath": "observedAtUtc", "order": "DESCENDING" }] },
+    { "collectionGroup": "globalTrains",
+      "queryScope": "COLLECTION",
+      "fields": [{ "fieldPath": "countryIso", "order": "ASCENDING" },
+                 { "fieldPath": "trainNameLower", "order": "ASCENDING" }] },
+    { "collectionGroup": "globalGpsReports",
+      "queryScope": "COLLECTION",
+      "fields": [{ "fieldPath": "uid", "order": "ASCENDING" },
+                 { "fieldPath": "createdMs", "order": "DESCENDING" }] }
+  ],
+  "fieldOverrides": []
+}

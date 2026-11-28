@@ -1,0 +1,79 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() { return request.auth != null; }
+    function role() {
+      return isSignedIn() ? (request.auth.token.role ?? 'USER') : 'GUEST';
+    }
+    function isAnyAdmin() {
+      return role() in ['SUPER_ADMIN','COUNTRY_ADMIN','DATA_MANAGER','MODERATOR','SUPPORT'];
+    }
+    function isSuperAdmin() { return role() == 'SUPER_ADMIN'; }
+
+    // ---- public reference data (read-only for clients) ----
+    match /countries/{id}       { allow read: if true; allow write: if isAnyAdmin(); }
+    match /railOperators/{id}   { allow read: if true; allow write: if isAnyAdmin(); }
+    match /dataSources/{id}     { allow read: if true; allow write: if isSuperAdmin(); }
+    match /sourceHealth/{id}    { allow read: if isSignedIn(); allow write: if false; }
+    match /globalTrains/{id}    { allow read: if true; allow write: if isAnyAdmin(); }
+    match /globalStations/{id}  { allow read: if true; allow write: if isAnyAdmin(); }
+    match /globalRoutes/{id}    { allow read: if true; allow write: if isAnyAdmin(); }
+    match /globalTimetables/{id}{ allow read: if true; allow write: if isAnyAdmin(); }
+    match /globalTrips/{id}     { allow read: if true; allow write: if isAnyAdmin(); }
+    match /translations/{id}    { allow read: if true; allow create: if isSignedIn(); allow update: if isAnyAdmin(); }
+
+    // ---- live data: clients read, only backend writes ----
+    match /globalLivePositions/{id} { allow read: if isSignedIn(); allow write: if false; }
+    match /globalTripUpdates/{id}   { allow read: if true; allow write: if false; }
+    match /globalServiceAlerts/{id} { allow read: if true; allow write: if isAnyAdmin(); }
+
+    // ---- community GPS ----
+    match /globalGpsReports/{id} {
+      allow read: if isAnyAdmin();
+      allow create: if false;                 // only via Callable Function
+      allow update, delete: if isAnyAdmin();
+    }
+
+    // ---- per-user data ----
+    match /users/{uid} {
+      allow read, update: if isSignedIn() && request.auth.uid == uid;
+      allow create: if isSignedIn() && request.auth.uid == uid
+                    && !('role' in request.resource.data);
+      allow delete: if isSignedIn() && request.auth.uid == uid;
+    }
+    match /userPreferences/{uid}  { allow read, write: if isSignedIn() && request.auth.uid == uid; }
+    match /favorites/{id} {
+      allow read, update, delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+    }
+    match /journeys/{id}    { allow read, write: if isSignedIn() && resource.data.uid == request.auth.uid; }
+    match /stationAlarms/{id}{ allow read, write: if isSignedIn() && resource.data.uid == request.auth.uid; }
+
+    // ---- community ----
+    match /chats/{trainId}/messages/{msgId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.text.size() <= 500;
+      allow update, delete: if isAnyAdmin();
+    }
+    match /chatReports/{id} { allow create: if isSignedIn(); allow read, update: if isAnyAdmin(); }
+    match /lostFound/{id} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isSignedIn() && (resource.data.uid == request.auth.uid || isAnyAdmin());
+    }
+
+    // ---- rewards: backend only ----
+    match /rewards/{id}            { allow read: if isSignedIn(); allow write: if false; }
+    match /rewardTransactions/{id} { allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
+                                     allow write: if false; }
+
+    // ---- admin ----
+    match /adminAuditLogs/{id} { allow read: if isAnyAdmin(); allow write: if false; }
+    match /systemSettings/{id} { allow read: if isSignedIn(); allow write: if isSuperAdmin(); }
+
+    match /{document=**} { allow read, write: if false; }
+  }
+}
