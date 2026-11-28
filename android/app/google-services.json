@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "755281540187",
+    "project_id": "etrain-prod",
+    "storage_bucket": "etrain-prod.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:755281540187:android:a38337b5d94b5656c4bb7e",
+        "android_client_info": {
+          "package_name": "com.etrain.tracking"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD9TpNMNmju9Zwli9zNMl_JfZQDQXHSRWs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:755281540187:android:7722a6186eddea86c4bb7e",
+        "android_client_info": {
+          "package_name": "com.etrain.tracking.debug"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD9TpNMNmju9Zwli9zNMl_JfZQDQXHSRWs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
