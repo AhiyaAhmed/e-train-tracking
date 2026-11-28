@@ -1,0 +1,48 @@
+:root{
+  --navy:#0A1020; --panel:#141B2B; --line:#22304A;
+  --emerald:#34D399; --blue:#60A5FA; --amber:#FBBF24; --grey:#94A3B8;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:'Inter',system-ui,sans-serif;background:var(--navy);color:#fff}
+#map{position:absolute;inset:0}
+#topbar{
+  position:absolute;z-index:5;top:14px;left:14px;right:14px;
+  display:flex;gap:10px;align-items:center;
+  background:rgba(20,27,43,.92);backdrop-filter:blur(12px);
+  border:1px solid var(--line);border-radius:16px;padding:10px 14px;
+}
+.brand{font-size:14px;letter-spacing:.12em;color:var(--grey);white-space:nowrap}
+.brand b{color:#fff}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;
+  background:var(--emerald);margin-right:6px;box-shadow:0 0 10px var(--emerald)}
+#search{flex:1;min-width:120px;background:#0A1020;border:1px solid var(--line);
+  border-radius:10px;padding:10px 12px;color:#fff;font-size:14px;outline:none}
+#search:focus{border-color:var(--emerald)}
+select,button.pill{
+  background:#0A1020;border:1px solid var(--line);color:#fff;
+  border-radius:10px;padding:10px 12px;font-size:13px;cursor:pointer
+}
+button.pill{color:var(--emerald);font-weight:600}
+#legend{
+  position:absolute;z-index:4;left:14px;bottom:14px;
+  background:rgba(20,27,43,.9);border:1px solid var(--line);
+  border-radius:14px;padding:12px 14px;font-size:12px;color:var(--grey);line-height:1.9
+}
+#legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px}
+.c1{background:var(--emerald)} .c2{background:var(--blue)}
+.c3{background:var(--amber)} .c4{background:var(--grey)}
+#panel{
+  position:absolute;z-index:5;right:14px;top:90px;width:320px;
+  background:rgba(20,27,43,.96);border:1px solid var(--line);
+  border-radius:18px;padding:20px;
+}
+#panel.hidden{display:none}
+#closePanel{position:absolute;right:14px;top:10px;background:none;border:0;
+  color:var(--grey);font-size:22px;cursor:pointer}
+#pName{margin:0 0 4px;font-size:20px}
+.muted{color:var(--grey)}
+.small{font-size:12px}
+.stat{font-size:34px;font-weight:700;color:var(--emerald);margin:14px 0 0}
+.stat small{font-size:12px;color:var(--grey);margin-left:4px}
+.status{font-size:12px;letter-spacing:.08em;margin-top:12px;color:var(--emerald)}
+@media(max-width:720px){#panel{left:14px;right:14px;width:auto;top:auto;bottom:120px}#legend{display:none}}
