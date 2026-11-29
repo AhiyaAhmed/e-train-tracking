@@ -25,7 +25,11 @@ data class TrainPosition(
     val sourceId: String,
     val confidence: Double,       // 0.0–1.0
     val observedAtUtc: Long,
-    val receivedAtUtc: Long = System.currentTimeMillis()
+    val receivedAtUtc: Long = System.currentTimeMillis(),
+    /** True when the train has not departed yet — position is the origin station. */
+    val stationaryAtOrigin: Boolean = false,
+    /** UTC millis of the next scheduled departure, only meaningful when idle. */
+    val nextDepartureUtc: Long? = null
 ) {
     val isDisplayable: Boolean
         get() = level != TrackingLevel.NOT_AVAILABLE && lat != null && lon != null
