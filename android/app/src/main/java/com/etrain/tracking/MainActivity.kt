@@ -21,10 +21,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.lifecycleScope
+import com.etrain.tracking.core.auth.AuthRepository
+import com.etrain.tracking.core.auth.AuthState
 import com.etrain.tracking.core.i18n.AppLanguage
 import com.etrain.tracking.core.i18n.LocaleStore
 import com.etrain.tracking.data.adapters.DigitrafficAdapter
 import com.etrain.tracking.data.adapters.RailAdapter
+import com.etrain.tracking.data.chat.ChatRepository
 import com.etrain.tracking.data.country.Country
 import com.etrain.tracking.data.country.CountryRepository
 import com.etrain.tracking.data.db.AppDatabase
@@ -36,10 +39,12 @@ import com.etrain.tracking.data.repo.TrainRepository
 import com.etrain.tracking.data.routes.RouteLoader
 import com.etrain.tracking.data.search.TrainSearchRepository
 import com.etrain.tracking.ui.AlarmManagerScreen
+import com.etrain.tracking.ui.AuthScreen
 import com.etrain.tracking.ui.SettingsScreen
 import com.etrain.tracking.ui.CrashReportActivity
 import com.etrain.tracking.ui.MapScreen
 import com.etrain.tracking.ui.RouteImportScreen
+import com.etrain.tracking.ui.RouteManagerScreen
 import com.etrain.tracking.ui.SearchScreen
 import com.etrain.tracking.ui.TrainDetailsScreen
 import com.google.firebase.FirebaseApp
@@ -168,6 +173,7 @@ class MainActivity : ComponentActivity() {
                         countryRepo = countryRepo,
                         searchRepo = searchRepo,
                         routeLoader = routeLoader,
+                        authRepo = AuthRepository(),
                         onRequestLocation = {
                             locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
                         }
@@ -189,14 +195,25 @@ private fun AppRoot(
     countryRepo: CountryRepository,
     searchRepo: TrainSearchRepository,
     routeLoader: RouteLoader,
+    authRepo: AuthRepository,
     onRequestLocation: () -> Unit
 ) {
+    var authState by remember { mutableStateOf<AuthState>(AuthState.SignedOut) }
+    LaunchedEffect(Unit) {
+        authState = runCatching { authRepo.ensureAnonymous() }
+            .getOrDefault(AuthState.SignedOut)
+    }
+    val chatRepo = remember {
+        ChatRepository(FirebaseFirestore.getInstance())
+    }
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     var language by remember { mutableStateOf(LocaleStore.effective(ctx)) }
     var showAlarms by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showRouteImport by remember { mutableStateOf(false) }
+    var showAuth by remember { mutableStateOf(false) }
+    var showRouteManager by remember { mutableStateOf(false) }
     var scheduledRefreshTick by remember { mutableIntStateOf(0) }
 
     fun applyLanguage(lang: AppLanguage) {
@@ -293,7 +310,9 @@ private fun AppRoot(
                         onShowOnMap = {
                             detailsRoute = null
                             detailsEta = null
-                        }
+                        },
+                        chatRepo = chatRepo,
+                        onSignInRequired = { showAuth = true }
                     )
                 }
                 showAlarms -> {
@@ -339,10 +358,57 @@ private fun AppRoot(
                         }
                     )
                 }
+                showAuth -> {
+                    AuthScreen(
+                        onBack = { showAuth = false },
+                        onAuthenticated = {
+                            showAuth = false
+                            authState = authRepo.current()
+                        }
+                    )
+                }
+                showRouteManager -> {
+                    RouteManagerScreen(
+                        routeLoader = routeLoader,
+                        onBack = { showRouteManager = false },
+                        onOpenTrain = { trainId ->
+                            showRouteManager = false
+                            scope.launch {
+                                val route = searchRepo.loadRoute(trainId)
+                                if (route != null) {
+                                    detailsRoute = route
+                                    detailsEta = repo.getETA(route)
+                                }
+                            }
+                        },
+                        onImport = {
+                            showRouteManager = false
+                            showRouteImport = true
+                        }
+                    )
+                }
                 showSettings -> {
                     SettingsScreen(
                         onBack = { showSettings = false },
-                        onImportRoute = { showRouteImport = true }
+                        onImportRoute = { showRouteImport = true },
+                        onManageRoutes = { showRouteManager = true },
+                        accountLabel = when (val a = authState) {
+                            is AuthState.SignedIn ->
+                                (a.displayName ?: a.email ?: a.uid.take(8))
+                            is AuthState.Anonymous -> "Using a temporary session"
+                            else -> "Sign in for chat and sync"
+                        },
+                        onAccountTap = {
+                            if (authState is AuthState.SignedIn) {
+                                scope.launch {
+                                    runCatching { authRepo.signOut() }
+                                    authState = runCatching { authRepo.ensureAnonymous() }
+                                        .getOrDefault(AuthState.SignedOut)
+                                }
+                            } else {
+                                showAuth = true
+                            }
+                        }
                     )
                 }
                 showSearch -> {
