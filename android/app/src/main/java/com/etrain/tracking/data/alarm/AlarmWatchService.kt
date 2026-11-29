@@ -126,22 +126,39 @@ class AlarmWatchService : Service() {
     private suspend fun evaluate(loc: Location) {
         val active = repo.listActive()
         if (active.isEmpty()) return
-        val here = GeoPoint(loc.latitude, loc.longitude)
-        val speedMps = if (loc.hasSpeed() && loc.speed > 1.0f) loc.speed.toDouble() else null
+
         val now = System.currentTimeMillis()
+        val here = GeoPoint(loc.latitude, loc.longitude)
 
         for (alarm in active) {
-            if (now - alarm.createdAtMs < 60_000L) continue   // 60s grace, avoid origin trigger
-            val target = GeoPoint(alarm.stationLat, alarm.stationLon)
-            val distM = GeoMath.haversineKm(here, target) * 1000.0
-            val etaMin = speedMps?.let { (distM / it) / 60.0 }
+            // 60s grace: an alarm set while standing at the station must not fire instantly
+            if (now - alarm.createdAtMs < 60_000L) continue
 
-            val insideRadius = distM <= alarm.triggerRadiusMeters
-            val nearInTime = etaMin != null && etaMin <= alarm.triggerMinutesBefore
+            // One-shot alarm already fired → nothing left to do
+            if (alarm.lastFiredAtMs != null && alarm.repeatEveryMinutes == null) continue
 
-            if (insideRadius || nearInTime) {
+            // Condition A: distance radius (GPS)
+            val distM = GeoMath.haversineKm(
+                here, GeoPoint(alarm.stationLat, alarm.stationLon)
+            ) * 1000.0
+            val geoHit = distM <= alarm.triggerRadiusMeters
+
+            // Condition B: wall-clock, independent of speed — fires even when the
+            // train is stationary, which the old speed-based logic never did.
+            val timeHit = alarm.scheduledArrivalUtc?.let { arr ->
+                val msLeft = arr - now
+                msLeft in 0..(alarm.triggerMinutesBefore.coerceAtLeast(1) * 60_000L)
+            } ?: false
+
+            // Repeat gate
+            val repeatDue = alarm.lastFiredAtMs?.let { last ->
+                val intervalMin = alarm.repeatEveryMinutes
+                intervalMin != null && now - last >= intervalMin * 60_000L
+            } ?: true
+
+            if ((geoHit || timeHit) && repeatDue) {
                 fire(alarm, distM)
-                repo.markTriggered(alarm.alarmId)
+                repo.recordFired(alarm.alarmId, now)
             }
         }
     }
@@ -152,6 +169,16 @@ class AlarmWatchService : Service() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        val dismiss = PendingIntent.getBroadcast(
+            this,
+            alarm.alarmId.hashCode(),
+            Intent(this, AlarmActionReceiver::class.java).apply {
+                action = AlarmActionReceiver.ACTION_DISMISS
+                putExtra(AlarmActionReceiver.EXTRA_ALARM_ID, alarm.alarmId)
+            },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
         val note = NotificationCompat.Builder(this, CH_ALERT)
             .setContentTitle(getString(R.string.alarm_approaching, alarm.stationName))
             .setContentText(
@@ -162,6 +189,7 @@ class AlarmWatchService : Service() {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)
             .setAutoCancel(true)
+            .addAction(0, getString(R.string.alarm_action_dismiss), dismiss)
             .build()
         (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
             .notify(alarm.alarmId.hashCode(), note)
