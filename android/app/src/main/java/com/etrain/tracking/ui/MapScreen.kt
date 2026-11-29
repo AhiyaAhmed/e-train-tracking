@@ -1,8 +1,5 @@
 package com.etrain.tracking.ui
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -33,16 +30,6 @@ import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionBase
 import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionColor
 import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionHeight
 import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionOpacity
-import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
-import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
-import org.maplibre.android.style.layers.PropertyFactory.iconImage
-import org.maplibre.android.style.layers.PropertyFactory.iconRotate
-import org.maplibre.android.style.layers.PropertyFactory.iconSize
-import org.maplibre.android.style.layers.SymbolLayer
-import org.maplibre.android.style.sources.GeoJsonSource
-import org.maplibre.geojson.Feature
-import org.maplibre.geojson.FeatureCollection
-import org.maplibre.geojson.Point
 
 /**
  * OpenFreeMap "dark" style — free, no API key, real streets/roads/labels.
@@ -92,64 +79,24 @@ fun MapScreen(
 
     var query by remember { mutableStateOf("") }
 
-    val visible = remember(trains, query) {
-        if (query.isBlank()) trains
-        else trains.filter {
-            it.trainName.contains(query, true) || it.trainNumber?.contains(query) == true
+    val visible = remember(trains, query, selectedCountryIso) {
+        val base = if (selectedCountryIso == null) trains
+                   else trains.filter { it.countryIso == selectedCountryIso }
+        if (query.isBlank()) base
+        else base.filter {
+            it.trainName.contains(query, true) ||
+                it.trainNumber?.contains(query) == true
         }
     }
 
-    // Train markers + 3D buildings (added 2026-11-29 — build #14).
-    // Trains used to be plain green dots on the bare demo basemap; now they
-    // are train icons (rotated by bearing when the feed provides one) on the
-    // OpenFreeMap dark style, and buildings extrude in 3D when tilted.
-    // getStyle queues the callback until the style is loaded.
+    // Train markers (TrainMarkerManager: circle layers, colour by level,
+    // grey idle dots) + 3D buildings. getStyle queues the callback until
+    // the style is loaded.
     LaunchedEffect(visible, mapRef) {
         val map = mapRef ?: return@LaunchedEffect
         map.getStyle { style ->
-            val features = visible
-                .filter { it.lat != null && it.lon != null }
-                .map {
-                    val f = Feature.fromGeometry(Point.fromLngLat(it.lon!!, it.lat!!))
-                    it.bearing?.let { b -> f.addNumberProperty("bearing", b) }
-                    f
-                }
-            val fc = FeatureCollection.fromFeatures(features)
-            val existing = style.getSourceAs<GeoJsonSource>("trains-src")
-            if (existing != null) {
-                existing.setGeoJson(fc)
-            } else {
-                val source = GeoJsonSource("trains-src")
-                source.setGeoJson(fc)
-                style.addSource(source)
-                try {
-                    style.addImage("train-icon", makeTrainIcon())
-                } catch (_: Exception) {
-                    // Image already registered (style reloaded) — reuse it.
-                }
-                style.addLayer(
-                    SymbolLayer("trains-layer", "trains-src").withProperties(
-                        iconImage("train-icon"),
-                        iconSize(
-                            Expression.interpolate(
-                                Expression.exponential(1.5f),
-                                Expression.zoom(),
-                                Expression.stop(5, 0.35f),
-                                Expression.stop(10, 0.7f),
-                                Expression.stop(14, 1.0f)
-                            )
-                        ),
-                        iconRotate(
-                            Expression.coalesce(
-                                Expression.get("bearing"),
-                                Expression.literal(0)
-                            )
-                        ),
-                        iconAllowOverlap(true),
-                        iconIgnorePlacement(true)
-                    )
-                )
-            }
+            TrainMarkerManager.ensureLayers(style)
+            TrainMarkerManager.update(style, visible)
             // 3D buildings: extrude the style's building footprints so the
             // tilt/3D button shows real depth. Inserted below the first
             // symbol layer so street labels stay on top.
@@ -189,20 +136,19 @@ fun MapScreen(
             modifier = Modifier.fillMaxSize(),
             onMapReady = { map ->
                 mapRef = map
-                map.setStyle(Style.Builder().fromUri(BASE_STYLE))
+                map.setStyle(Style.Builder().fromUri(BASE_STYLE)) { style ->
+                    TrainMarkerManager.ensureLayers(style)
+                    TrainMarkerManager.update(style, trains)
+                }
                 map.cameraPosition = CameraPosition.Builder()
                     .target(LatLng(60.17, 24.94))
                     .zoom(6.0).tilt(55.0).build()
                 map.addOnMapClickListener { point ->
-                    val nearest = visible
-                        .filter { it.lat != null && it.lon != null }
-                        .minByOrNull {
-                            val dLat = (it.lat!! - point.latitude)
-                            val dLon = (it.lon!! - point.longitude)
-                            dLat * dLat + dLon * dLon
-                        }
+                    val nearest = TrainMarkerManager.nearestTo(
+                        trains, point.latitude, point.longitude
+                    )
                     nearest?.let { selected = it; onTrainClick(it) }
-                    true
+                    nearest != null
                 }
             }
         )
@@ -321,36 +267,6 @@ fun MapScreen(
             }
         }
     }
-}
-
-/** Train marker: dark badge with a green ring and a train glyph. */
-private fun makeTrainIcon(): Bitmap {
-    val size = 112
-    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bmp)
-    val bg = Paint().apply {
-        isAntiAlias = true
-        color = android.graphics.Color.parseColor("#1B2436")
-        style = Paint.Style.FILL
-    }
-    canvas.drawCircle(size / 2f, size / 2f, size / 2f - 4f, bg)
-    val ring = Paint().apply {
-        isAntiAlias = true
-        color = android.graphics.Color.parseColor("#34D399")
-        style = Paint.Style.STROKE
-        strokeWidth = 6f
-    }
-    canvas.drawCircle(size / 2f, size / 2f, size / 2f - 4f, ring)
-    val glyph = Paint().apply {
-        isAntiAlias = true
-        textSize = 62f
-        textAlign = Paint.Align.CENTER
-        color = android.graphics.Color.WHITE
-    }
-    val fm = glyph.fontMetrics
-    val y = size / 2f - (fm.ascent + fm.descent) / 2f
-    canvas.drawText("\uD83D\uDE86", size / 2f, y, glyph)
-    return bmp
 }
 
 @Composable
