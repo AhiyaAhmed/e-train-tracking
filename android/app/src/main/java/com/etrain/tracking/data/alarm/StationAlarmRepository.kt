@@ -17,6 +17,12 @@ class StationAlarmRepository(private val context: Context) {
     suspend fun listActive(): List<StationAlarm> =
         dao().readActive().map { it.toDomain() }
 
+    suspend fun listAll(): List<StationAlarm> =
+        dao().readAll().map { it.toDomain() }
+
+    suspend fun recordFired(alarmId: String, atMs: Long = System.currentTimeMillis()) =
+        dao().recordFired(alarmId, atMs)
+
     fun observeAll(): Flow<List<StationAlarm>> =
         dao().observeAll().map { list -> list.map { it.toDomain() } }
 
