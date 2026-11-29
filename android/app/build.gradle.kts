@@ -96,5 +96,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
     implementation("androidx.work:work-runtime-ktx:2.9.0")
 
+    // Coil — image loading (Lost & Found item photos, when a photoUrl exists)
+    implementation("io.coil-kt:coil-compose:2.6.0")
+
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
 }
