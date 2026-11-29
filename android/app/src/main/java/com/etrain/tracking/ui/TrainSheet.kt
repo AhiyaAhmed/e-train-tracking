@@ -159,6 +159,18 @@ fun TrainSheet(
                 eta?.let { StatusPill(basisLabel(it.basis), basisColor(it.basis)) }
             }
 
+            if (train.stationaryAtOrigin && train.nextDepartureUtc != null) {
+                Spacer(Modifier.height(10.dp))
+                Surface(color = CardBg, shape = RoundedCornerShape(10.dp)) {
+                    Text(
+                        stringResource(R.string.sheet_starts_at, formatClock(train.nextDepartureUtc!!, stationZone)),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Amber
+                    )
+                }
+            }
+
             Spacer(Modifier.height(16.dp))
 
             // ---- progress ----
