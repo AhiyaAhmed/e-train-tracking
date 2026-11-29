@@ -39,6 +39,7 @@ import com.etrain.tracking.ui.AlarmManagerScreen
 import com.etrain.tracking.ui.SettingsScreen
 import com.etrain.tracking.ui.CrashReportActivity
 import com.etrain.tracking.ui.MapScreen
+import com.etrain.tracking.ui.RouteImportScreen
 import com.etrain.tracking.ui.SearchScreen
 import com.etrain.tracking.ui.TrainDetailsScreen
 import com.google.firebase.FirebaseApp
@@ -166,6 +167,7 @@ class MainActivity : ComponentActivity() {
                         repo = repo,
                         countryRepo = countryRepo,
                         searchRepo = searchRepo,
+                        routeLoader = routeLoader,
                         onRequestLocation = {
                             locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
                         }
@@ -186,6 +188,7 @@ private fun AppRoot(
     repo: TrainRepository,
     countryRepo: CountryRepository,
     searchRepo: TrainSearchRepository,
+    routeLoader: RouteLoader,
     onRequestLocation: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -193,6 +196,8 @@ private fun AppRoot(
     var language by remember { mutableStateOf(LocaleStore.effective(ctx)) }
     var showAlarms by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showRouteImport by remember { mutableStateOf(false) }
+    var scheduledRefreshTick by remember { mutableIntStateOf(0) }
 
     fun applyLanguage(lang: AppLanguage) {
         LocaleStore.save(ctx, lang)
@@ -256,7 +261,7 @@ private fun AppRoot(
     }
 
     // 2) When a country is picked, fetch schedule-estimated positions
-    LaunchedEffect(selectedCountry?.iso) {
+    LaunchedEffect(selectedCountry?.iso, scheduledRefreshTick) {
         scheduledTrains = selectedCountry?.let { c ->
             runCatching { repo.scheduledTrainsFor(c.iso) }.getOrDefault(emptyList())
         } ?: emptyList()
@@ -306,8 +311,39 @@ private fun AppRoot(
                         }
                     )
                 }
+                showRouteImport -> {
+                    RouteImportScreen(
+                        routeLoader = routeLoader,
+                        onBack = { showRouteImport = false },
+                        onSaved = { route ->
+                            showRouteImport = false
+                            scope.launch {
+                                runCatching { searchRepo.refreshIndex() }
+                                selectedCountry =
+                                    countries.firstOrNull { it.iso == route.countryIso }
+                                        ?: route.countryIso.let { iso ->
+                                            Country(
+                                                iso = iso, nameEn = iso, nameLocal = "",
+                                                region = "", flag = "", languages = emptyList(),
+                                                currency = "", timezones = emptyList(),
+                                                aliases = emptyList(),
+                                                coverage = com.etrain.tracking.data.country.CountryCoverage(
+                                                    level = com.etrain.tracking.data.country.CoverageLevel.COMMUNITY_ONLY,
+                                                    sourceIds = emptyList(),
+                                                    notes = "User-imported route"
+                                                )
+                                            )
+                                        }
+                                scheduledRefreshTick++
+                            }
+                        }
+                    )
+                }
                 showSettings -> {
-                    SettingsScreen(onBack = { showSettings = false })
+                    SettingsScreen(
+                        onBack = { showSettings = false },
+                        onImportRoute = { showRouteImport = true }
+                    )
                 }
                 showSearch -> {
                     SearchScreen(
