@@ -52,5 +52,9 @@
             android:foregroundServiceType="location"
             android:exported="false" />
 
+        <receiver
+            android:name=".data.alarm.AlarmActionReceiver"
+            android:exported="false" />
+
     </application>
 </manifest>
