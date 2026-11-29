@@ -87,4 +87,6 @@
     <string name="import_route_saved">রুট সেভ হয়েছে</string>
     <string name="import_route_running">এই মুহূর্তে সার্ভিস চলছে</string>
     <string name="import_route_not_running">এই সময়ে কোনো সার্ভিস চলছে না</string>
+    <string name="sheet_starts_at">শুরু হবে %1$s</string>
+    <string name="status_not_running">এখনো চলছে না</string>
 </resources>
