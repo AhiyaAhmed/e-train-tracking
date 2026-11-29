@@ -246,6 +246,7 @@ fun TrainDetailsScreen(
                 stationName = stop.name,
                 stationLat = stop.lat,
                 stationLon = stop.lon,
+                scheduledArrivalUtc = stop.scheduledArrivalUtc,
                 onDismiss = { alarmTarget = null }
             )
         }
