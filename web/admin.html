@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>E-Train Tracking — Admin Dashboard</title>
+<link href="admin.css" rel="stylesheet" />
+</head>
+<body>
+<div id="app" class="hidden">
+  <aside id="sidebar">
+    <div class="brand"><span class="dot"></span> E-TRAIN <b>ADMIN</b></div>
+    <nav id="nav"></nav>
+    <div class="side-foot">
+      <a href="index.html">← Back to map</a>
+      <span id="sideVer" class="muted small">etrain-prod</span>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header id="topbar">
+      <button id="navToggle" aria-label="Menu">☰</button>
+      <h1 id="pageTitle">Overview</h1>
+      <div class="spacer"></div>
+      <span id="userChip" class="chip"></span>
+      <span id="roleChip" class="chip role"></span>
+      <button id="btnSignOut" class="btn ghost">Sign out</button>
+    </header>
+    <main id="view"></main>
+  </div>
+</div>
+
+<!-- Sign-in view -->
+<div id="authView" class="center-wrap hidden">
+  <div class="card auth-card">
+    <div class="brand big"><span class="dot"></span> E-TRAIN <b>ADMIN</b></div>
+    <p class="muted">Sign in with an admin account to manage E-Train Tracking.</p>
+    <form id="loginForm">
+      <label>Email <input id="loginEmail" type="email" required autocomplete="email" /></label>
+      <label>Password <input id="loginPass" type="password" required autocomplete="current-password" /></label>
+      <p id="loginError" class="err hidden"></p>
+      <button type="submit" class="btn primary wide">Sign in</button>
+    </form>
+    <button id="btnGoogle" class="btn wide">Sign in with Google</button>
+    <p class="muted small">Admin access is granted by a Super Admin through the
+    server-side role tool only. This page can never make anyone an admin.</p>
+  </div>
+</div>
+
+<!-- Access denied view -->
+<div id="deniedView" class="center-wrap hidden">
+  <div class="card auth-card">
+    <h2>Access denied</h2>
+    <p class="muted">Signed in as <b id="deniedEmail">—</b>, but this account has no
+    admin role. Ask a Super Admin to grant a role (Super Admin, Country Admin,
+    Data Manager, Moderator, or Support) — roles are assigned server-side only.</p>
+    <button id="btnDeniedSignOut" class="btn primary wide">Sign out</button>
+  </div>
+</div>
+
+<!-- Modal + toast -->
+<div id="modalWrap" class="modal-wrap hidden">
+  <div class="modal card">
+    <h3 id="modalTitle">—</h3>
+    <div id="modalBody"></div>
+    <div class="modal-actions">
+      <button id="modalCancel" class="btn ghost">Cancel</button>
+      <button id="modalOk" class="btn primary">Save</button>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast hidden"></div>
+
+<script type="module" src="admin.js"></script>
+</body>
+</html>
