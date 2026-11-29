@@ -133,6 +133,41 @@ class RouteLoader(
             ?: emptyList()
     }
 
+    data class LocalRouteMeta(
+        val trainId: String,
+        val trainName: String,
+        val trainNumber: String?,
+        val countryIso: String,
+        val operatorId: String,
+        val stopCount: Int,
+        val totalDistanceKm: Double,
+        val fetchedAtUtc: Long
+    )
+
+    suspend fun listLocalsWithMeta(): List<LocalRouteMeta> = withContext(Dispatchers.IO) {
+        runCatching {
+            dao?.readAllForManager()?.mapNotNull { row ->
+                RouteMapper.fromJson(row.payloadJson)?.let { r ->
+                    LocalRouteMeta(
+                        trainId = r.trainId,
+                        trainName = r.trainName,
+                        trainNumber = r.trainNumber,
+                        countryIso = r.countryIso,
+                        operatorId = r.operatorId,
+                        stopCount = r.stops.size,
+                        totalDistanceKm = r.totalDistanceKm,
+                        fetchedAtUtc = row.fetchedAtUtc
+                    )
+                }
+            } ?: emptyList()
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun deleteLocal(trainId: String): Boolean = withContext(Dispatchers.IO) {
+        mem.remove(trainId)
+        (dao?.deleteById(trainId) ?: 0) > 0
+    }
+
     suspend fun pruneCache() {
         dao?.deleteOlderThan(clock() - ROUTE_RETENTION_MS)
     }
