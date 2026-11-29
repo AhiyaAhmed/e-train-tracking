@@ -33,6 +33,7 @@ import com.etrain.tracking.data.country.CountryRepository
 import com.etrain.tracking.data.db.AppDatabase
 import com.etrain.tracking.data.db.RoomTrainCache
 import com.etrain.tracking.data.eta.EtaResult
+import com.etrain.tracking.data.lostfound.LostFoundRepository
 import com.etrain.tracking.data.model.RailRoute
 import com.etrain.tracking.data.model.TrainPosition
 import com.etrain.tracking.data.repo.TrainRepository
@@ -40,6 +41,7 @@ import com.etrain.tracking.data.routes.RouteLoader
 import com.etrain.tracking.data.search.TrainSearchRepository
 import com.etrain.tracking.ui.AlarmManagerScreen
 import com.etrain.tracking.ui.AuthScreen
+import com.etrain.tracking.ui.LostFoundScreen
 import com.etrain.tracking.ui.SettingsScreen
 import com.etrain.tracking.ui.CrashReportActivity
 import com.etrain.tracking.ui.MapScreen
@@ -206,6 +208,12 @@ private fun AppRoot(
     val chatRepo = remember {
         ChatRepository(FirebaseFirestore.getInstance())
     }
+    val lostFoundRepo = remember {
+        LostFoundRepository(
+            firestore = runCatching { FirebaseFirestore.getInstance() }.getOrNull(),
+            auth = authRepo
+        )
+    }
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     var language by remember { mutableStateOf(LocaleStore.effective(ctx)) }
@@ -214,6 +222,7 @@ private fun AppRoot(
     var showRouteImport by remember { mutableStateOf(false) }
     var showAuth by remember { mutableStateOf(false) }
     var showRouteManager by remember { mutableStateOf(false) }
+    var showLostFound by remember { mutableStateOf(false) }
     var scheduledRefreshTick by remember { mutableIntStateOf(0) }
 
     fun applyLanguage(lang: AppLanguage) {
@@ -387,11 +396,21 @@ private fun AppRoot(
                         }
                     )
                 }
+                showLostFound -> {
+                    LostFoundScreen(
+                        repo = lostFoundRepo,
+                        countries = countries,
+                        chatRepo = chatRepo,
+                        onBack = { showLostFound = false },
+                        onSignInRequired = { showAuth = true }
+                    )
+                }
                 showSettings -> {
                     SettingsScreen(
                         onBack = { showSettings = false },
                         onImportRoute = { showRouteImport = true },
                         onManageRoutes = { showRouteManager = true },
+                        onLostFound = { showLostFound = true },
                         accountLabel = when (val a = authState) {
                             is AuthState.SignedIn ->
                                 (a.displayName ?: a.email ?: a.uid.take(8))
