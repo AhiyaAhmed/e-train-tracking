@@ -89,4 +89,9 @@
     <string name="import_route_not_running">Service is not running at this time of day</string>
     <string name="sheet_starts_at">Starts at %1$s</string>
     <string name="status_not_running">NOT RUNNING YET</string>
+    <string name="alarm_action_dismiss">Dismiss</string>
+    <string name="alarm_repeat_once">Alert once</string>
+    <string name="alarm_repeat_every">Repeat every %1$d min</string>
+    <string name="alarm_manager_fired_count">Fired %1$d×</string>
+    <string name="alarm_manager_due_at">Due %1$s</string>
 </resources>
