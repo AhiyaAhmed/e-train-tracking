@@ -76,4 +76,15 @@
     <string name="coverage_no_data">No data</string>
     <string name="country_all">All countries</string>
     <string name="country_search_hint">Search country or code</string>
+
+    <string name="settings_local_routes">Local routes</string>
+    <string name="settings_local_routes_sub">Track a train with no live feed</string>
+    <string name="settings_import_route">Import a route</string>
+    <string name="import_route_title">Import a route</string>
+    <string name="import_route_hint">Paste a route JSON object. Times are HH:mm in the station\'s own timezone.</string>
+    <string name="import_route_sample">Load sample</string>
+    <string name="import_route_action">Validate and save</string>
+    <string name="import_route_saved">Route saved</string>
+    <string name="import_route_running">Service is running now</string>
+    <string name="import_route_not_running">Service is not running at this time of day</string>
 </resources>
