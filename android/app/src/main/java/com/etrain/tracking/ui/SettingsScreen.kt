@@ -27,6 +27,9 @@ import com.etrain.tracking.core.i18n.LocaleStore
 fun SettingsScreen(
     onBack: () -> Unit,
     onImportRoute: () -> Unit = {},
+    onManageRoutes: () -> Unit = {},
+    accountLabel: String = "",
+    onAccountTap: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current
@@ -79,6 +82,35 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp)
         ) {
             Spacer(Modifier.height(8.dp))
+
+            // ---- account ----
+            SectionCard {
+                Row(
+                    Modifier.fillMaxWidth().clickable(onClick = onAccountTap).padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.settings_account),
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            accountLabel,
+                            color = Color(0xFF94A3B8),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = Color(0xFF34D399)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
 
             // ---- language ----
             SectionCard {
@@ -158,6 +190,38 @@ fun SettingsScreen(
                         Spacer(Modifier.height(2.dp))
                         Text(
                             stringResource(R.string.settings_local_routes_sub),
+                            color = Color(0xFF94A3B8),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = Color(0xFF34D399)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // ---- known routes ----
+            SectionCard {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onManageRoutes)
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.settings_known_routes),
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            stringResource(R.string.settings_known_routes_sub),
                             color = Color(0xFF94A3B8),
                             style = MaterialTheme.typography.labelSmall
                         )
