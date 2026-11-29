@@ -26,6 +26,7 @@ import com.etrain.tracking.core.i18n.LocaleStore
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
+    onImportRoute: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current
@@ -135,6 +136,37 @@ fun SettingsScreen(
             SectionCard {
                 Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
                     GpsSyncStatusRow()
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            SectionCard {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onImportRoute() }
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.settings_import_route),
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            stringResource(R.string.settings_local_routes_sub),
+                            color = Color(0xFF94A3B8),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = Color(0xFF34D399)
+                    )
                 }
             }
 
