@@ -4,7 +4,7 @@ service cloud.firestore {
 
     function isSignedIn() { return request.auth != null; }
     function role() {
-      return isSignedIn() ? (request.auth.token.role ?? 'USER') : 'GUEST';
+      return isSignedIn() ? request.auth.token.get('role', 'USER') : 'GUEST';
     }
     function isAnyAdmin() {
       return role() in ['SUPER_ADMIN','COUNTRY_ADMIN','DATA_MANAGER','MODERATOR','SUPPORT'];
