@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.etrain.tracking.data.chat.ChatRepository
 import com.etrain.tracking.data.eta.EtaBasis
 import com.etrain.tracking.data.eta.EtaResult
 import com.etrain.tracking.data.model.RailRoute
@@ -59,9 +60,12 @@ fun TrainDetailsScreen(
     eta: EtaResult?,
     onBack: () -> Unit,
     onShowOnMap: () -> Unit = {},
+    chatRepo: ChatRepository? = null,
+    onSignInRequired: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var alarmTarget by remember { mutableStateOf<com.etrain.tracking.data.model.StationStop?>(null) }
+    var showChat by remember { mutableStateOf(false) }
     val zone = zoneOf(route)
     Surface(modifier.fillMaxSize(), color = Bg) {
         Column(Modifier.fillMaxSize()) {
@@ -92,6 +96,11 @@ fun TrainDetailsScreen(
                 }
                 IconButton(onClick = onShowOnMap) {
                     Icon(Icons.Default.LocationOn, "Show on map", tint = Emerald)
+                }
+                if (chatRepo != null) {
+                    IconButton(onClick = { showChat = true }) {
+                        Text("💬", color = Color.White)
+                    }
                 }
             }
 
@@ -248,6 +257,25 @@ fun TrainDetailsScreen(
                 stationLon = stop.lon,
                 scheduledArrivalUtc = stop.scheduledArrivalUtc,
                 onDismiss = { alarmTarget = null }
+            )
+        }
+    }
+
+    if (showChat && chatRepo != null) {
+        ModalBottomSheet(
+            onDismissRequest = { showChat = false },
+            containerColor = Color(0xFF141B2B),
+            dragHandle = null
+        ) {
+            ChatSheet(
+                trainId = route.trainId,
+                trainName = route.trainName,
+                chatRepo = chatRepo,
+                onSignInRequired = {
+                    showChat = false
+                    onSignInRequired()
+                },
+                onDismiss = { showChat = false }
             )
         }
     }
