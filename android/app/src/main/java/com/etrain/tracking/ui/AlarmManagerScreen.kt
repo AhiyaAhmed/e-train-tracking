@@ -35,7 +35,7 @@ fun AlarmManagerScreen(
     var alarms by remember { mutableStateOf<List<StationAlarm>>(emptyList()) }
 
     LaunchedEffect(Unit) {
-        alarms = runCatching { repo.listActive() }.getOrDefault(emptyList())
+        alarms = runCatching { repo.listAll() }.getOrDefault(emptyList())
     }
 
     Scaffold(
@@ -83,7 +83,7 @@ fun AlarmManagerScreen(
                             onDelete = {
                                 scope.launch {
                                     runCatching { repo.delete(alarm.alarmId) }
-                                    alarms = runCatching { repo.listActive() }
+                                    alarms = runCatching { repo.listAll() }
                                         .getOrDefault(emptyList())
                                 }
                             }
@@ -135,6 +135,31 @@ private fun AlarmRow(
                     color = Color(0xFF60A5FA),
                     style = MaterialTheme.typography.labelSmall
                 )
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (alarm.firedCount > 0) {
+                        Text(
+                            stringResource(R.string.alarm_manager_fired_count, alarm.firedCount),
+                            color = Color(0xFFFBBF24),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    alarm.scheduledArrivalUtc?.let { arr ->
+                        Text(
+                            stringResource(
+                                R.string.alarm_manager_due_at,
+                                java.time.Instant.ofEpochMilli(arr)
+                                    .atZone(java.time.ZoneId.systemDefault())
+                                    .format(
+                                        java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+                                    )
+                            ),
+                            color = Color(0xFF60A5FA),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
             }
             IconButton(onClick = onDelete) {
                 Icon(
