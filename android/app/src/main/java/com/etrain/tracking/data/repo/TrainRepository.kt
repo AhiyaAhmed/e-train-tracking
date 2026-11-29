@@ -89,7 +89,10 @@ class TrainRepository(
 
         return runCatching {
             loader.loadByCountry(countryIso)
-                .mapNotNull { RouteToPosition.scheduledPosition(it) }
+                .mapNotNull { route ->
+                    RouteToPosition.scheduledPosition(route)
+                        ?: RouteToPosition.idlePosition(route)
+                }
                 .filter { it.trainId !in liveIds }
         }.getOrDefault(emptyList())
     }
