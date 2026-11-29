@@ -16,6 +16,10 @@ data class StationAlarmEntity(
     val stationLon: Double,
     val triggerRadiusMeters: Float,
     val triggerMinutesBefore: Int,
+    val scheduledArrivalUtc: Long? = null,
+    val repeatEveryMinutes: Int? = null,
+    val lastFiredAtMs: Long? = null,
+    val firedCount: Int = 0,
     val enabledByUser: Boolean = true,
     val triggered: Boolean = false,
     val createdAtMs: Long
@@ -30,6 +34,10 @@ data class StationAlarmEntity(
         stationLon = stationLon,
         triggerRadiusMeters = triggerRadiusMeters,
         triggerMinutesBefore = triggerMinutesBefore,
+        scheduledArrivalUtc = scheduledArrivalUtc,
+        repeatEveryMinutes = repeatEveryMinutes,
+        lastFiredAtMs = lastFiredAtMs,
+        firedCount = firedCount,
         enabledByUser = enabledByUser,
         triggered = triggered,
         createdAtMs = createdAtMs
@@ -46,6 +54,8 @@ data class StationAlarmEntity(
             stationLon = input.stationLon,
             triggerRadiusMeters = input.triggerRadiusMeters,
             triggerMinutesBefore = input.triggerMinutesBefore,
+            scheduledArrivalUtc = input.scheduledArrivalUtc,
+            repeatEveryMinutes = input.repeatEveryMinutes,
             createdAtMs = System.currentTimeMillis()
         )
     }
@@ -55,6 +65,12 @@ data class StationAlarmEntity(
 interface StationAlarmDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(a: StationAlarmEntity)
+
+    @Query("SELECT * FROM station_alarms ORDER BY createdAtMs DESC")
+    suspend fun readAll(): List<StationAlarmEntity>
+
+    @Query("UPDATE station_alarms SET lastFiredAtMs = :firedAt, firedCount = firedCount + 1, triggered = CASE WHEN repeatEveryMinutes IS NULL THEN 1 ELSE triggered END WHERE alarmId = :id")
+    suspend fun recordFired(id: String, firedAt: Long)
 
     @Query("SELECT * FROM station_alarms WHERE enabledByUser = 1 AND triggered = 0")
     suspend fun readActive(): List<StationAlarmEntity>
@@ -75,7 +91,7 @@ interface StationAlarmDao {
     suspend fun hasActive(trainId: String, code: String): Boolean
 }
 
-@Database(entities = [StationAlarmEntity::class], version = 1, exportSchema = false)
+@Database(entities = [StationAlarmEntity::class], version = 2, exportSchema = false)
 abstract class AlarmDatabase : RoomDatabase() {
     abstract fun alarmDao(): StationAlarmDao
 
