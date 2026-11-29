@@ -11,9 +11,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.etrain.tracking.R
 import com.etrain.tracking.data.alarm.AlarmWatchService
 import com.etrain.tracking.data.alarm.StationAlarmInput
 import com.etrain.tracking.data.alarm.StationAlarmRepository
@@ -27,6 +29,7 @@ fun StationAlarmSheet(
     stationName: String,
     stationLat: Double,
     stationLon: Double,
+    scheduledArrivalUtc: Long?,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -36,6 +39,7 @@ fun StationAlarmSheet(
 
     var radiusKm by remember { mutableFloatStateOf(2.0f) }
     var minutesBefore by remember { mutableIntStateOf(10) }
+    var repeatEvery by remember { mutableIntStateOf(0) }   // 0 = একবারই
     var saving by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -90,6 +94,26 @@ fun StationAlarmSheet(
                 )
             )
 
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (repeatEvery == 0)
+                    stringResource(R.string.alarm_repeat_once)
+                else
+                    stringResource(R.string.alarm_repeat_every, repeatEvery),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White
+            )
+            Slider(
+                value = repeatEvery.toFloat(),
+                onValueChange = { repeatEvery = (it / 5).toInt() * 5 },
+                valueRange = 0f..30f,
+                steps = 5,
+                colors = SliderDefaults.colors(
+                    thumbColor = Color(0xFF34D399),
+                    activeTrackColor = Color(0xFF34D399)
+                )
+            )
+
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(
@@ -112,8 +136,10 @@ fun StationAlarmSheet(
                                         stationName = stationName,
                                         stationLat = stationLat,
                                         stationLon = stationLon,
+                                        scheduledArrivalUtc = scheduledArrivalUtc,
                                         triggerRadiusMeters = radiusKm * 1000f,
-                                        triggerMinutesBefore = minutesBefore
+                                        triggerMinutesBefore = minutesBefore,
+                                        repeatEveryMinutes = repeatEvery.takeIf { it > 0 }
                                     )
                                 )
                                 val granted = ContextCompat.checkSelfPermission(
