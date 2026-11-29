@@ -89,4 +89,9 @@
     <string name="import_route_not_running">এই সময়ে কোনো সার্ভিস চলছে না</string>
     <string name="sheet_starts_at">শুরু হবে %1$s</string>
     <string name="status_not_running">এখনো চলছে না</string>
+    <string name="alarm_action_dismiss">বন্ধ</string>
+    <string name="alarm_repeat_once">একবার সতর্ক</string>
+    <string name="alarm_repeat_every">প্রতি %1$d মিনিটে পুনরাবৃত্তি</string>
+    <string name="alarm_manager_fired_count">%1$d বার বেজেছে</string>
+    <string name="alarm_manager_due_at">নির্ধারিত %1$s</string>
 </resources>
