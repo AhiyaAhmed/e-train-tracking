@@ -69,7 +69,15 @@ interface StationAlarmDao {
     @Query("SELECT * FROM station_alarms ORDER BY createdAtMs DESC")
     suspend fun readAll(): List<StationAlarmEntity>
 
-    @Query("UPDATE station_alarms SET lastFiredAtMs = :firedAt, firedCount = firedCount + 1, triggered = CASE WHEN repeatEveryMinutes IS NULL THEN 1 ELSE triggered END WHERE alarmId = :id")
+    @Query(
+        """
+        UPDATE station_alarms
+        SET lastFiredAtMs = :firedAt,
+            firedCount = firedCount + 1,
+            triggered = CASE WHEN repeatEveryMinutes IS NULL THEN 1 ELSE 0 END
+        WHERE alarmId = :id
+        """
+    )
     suspend fun recordFired(id: String, firedAt: Long)
 
     @Query("SELECT * FROM station_alarms WHERE enabledByUser = 1 AND triggered = 0")
