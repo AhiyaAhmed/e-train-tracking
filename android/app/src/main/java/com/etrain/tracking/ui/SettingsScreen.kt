@@ -28,6 +28,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onImportRoute: () -> Unit = {},
     onManageRoutes: () -> Unit = {},
+    onLostFound: () -> Unit = {},
     accountLabel: String = "",
     onAccountTap: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -222,6 +223,38 @@ fun SettingsScreen(
                         Spacer(Modifier.height(2.dp))
                         Text(
                             stringResource(R.string.settings_known_routes_sub),
+                            color = Color(0xFF94A3B8),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = Color(0xFF34D399)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // ---- lost & found ----
+            SectionCard {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onLostFound)
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.settings_lostfound),
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            stringResource(R.string.settings_lostfound_sub),
                             color = Color(0xFF94A3B8),
                             style = MaterialTheme.typography.labelSmall
                         )
