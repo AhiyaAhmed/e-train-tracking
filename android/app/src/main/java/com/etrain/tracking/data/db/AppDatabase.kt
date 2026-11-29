@@ -234,6 +234,12 @@ interface RouteDao {
     @Query("SELECT * FROM routes ORDER BY fetchedAtUtc DESC LIMIT :limit")
     suspend fun readAll(limit: Int = 500): List<RouteEntity>
 
+    @Query("DELETE FROM routes WHERE trainId = :trainId")
+    suspend fun deleteById(trainId: String): Int
+
+    @Query("SELECT * FROM routes ORDER BY fetchedAtUtc DESC")
+    suspend fun readAllForManager(): List<RouteEntity>
+
     @Query("DELETE FROM routes WHERE fetchedAtUtc < :cutoffUtc")
     suspend fun deleteOlderThan(cutoffUtc: Long): Int
 }
