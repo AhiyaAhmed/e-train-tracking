@@ -17,8 +17,8 @@
 // projectId and authDomain are fixed for this project and already filled in.
 
 export const firebaseConfig = {
-  apiKey: "PASTE_BROWSER_API_KEY_HERE",
+  apiKey: "AIzaSyCp6wacmw_8hoRbUjqco4DZRCXPJJsAtHA",
   authDomain: "etrain-prod.firebaseapp.com",
   projectId: "etrain-prod",
-  appId: "PASTE_WEB_APP_ID_HERE",
+  appId: "1:755281540187:web:1985eb1702dddbc1c4bb7e",
 };
