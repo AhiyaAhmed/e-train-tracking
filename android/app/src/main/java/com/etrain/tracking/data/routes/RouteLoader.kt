@@ -77,17 +77,54 @@ class RouteLoader(
     /** Prefetch every route of one country — used by the map at low zoom. */
     suspend fun loadByCountry(countryIso: String, limit: Int = 50): List<RailRoute> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            // 1) Locally imported / previously cached routes
+            val fromCache: List<RailRoute> = runCatching {
+                dao?.readByCountry(countryIso)
+                    ?.mapNotNull { RouteMapper.fromJson(it.payloadJson) }
+                    ?.filter { it.isUsable() }
+                    ?: emptyList()
+            }.getOrDefault(emptyList())
+
+            // 2) Firestore routes — skipped silently when Firebase is not configured
+            // (firestore is nullable in this class; the null-guard below keeps
+            // the filed signature — without it this block does not compile.)
+            val fromRemote: List<RailRoute> = runCatching {
                 val fs = firestore ?: return@runCatching emptyList()
                 val snap = fs.collection(COLLECTION)
                     .whereEqualTo("countryIso", countryIso)
                     .limit(limit.toLong())
                     .get().await()
-                snap.documents.mapNotNull { parse(it.data) }
-                    .filter { it.isUsable() }
-                    .onEach { mem.put(it.trainId, it) }
+                snap.documents.mapNotNull { parse(it.data) }.filter { it.isUsable() }
             }.getOrDefault(emptyList())
+
+            (fromCache + fromRemote)
+                .associateBy { it.trainId }
+                .values
+                .toList()
+                .onEach { mem.put(it.trainId, it) }
         }
+
+    /**
+     * Public bridge so the local importer reuses the exact same parser as
+     * Firestore documents — one code path, one set of guarantees.
+     */
+    fun parseExternal(raw: Map<String, Any?>?): RailRoute? = parse(raw)
+
+    /** Saves a route to Room so it survives restart and feeds map + search. */
+    suspend fun persistLocally(route: RailRoute) = withContext(Dispatchers.IO) {
+        dao?.upsert(
+            RouteEntity(
+                trainId = route.trainId,
+                countryIso = route.countryIso,
+                operatorId = route.operatorId,
+                trainName = route.trainName,
+                trainNumber = route.trainNumber,
+                payloadJson = RouteMapper.toJson(route),
+                fetchedAtUtc = clock()   // fresh — bypasses the 12h staleness window
+            )
+        )
+        mem.put(route.trainId, route)
+    }
 
     /** All routes currently cached locally — used to build the search index. */
     suspend fun loadAllCached(): List<RailRoute> = withContext(Dispatchers.IO) {
