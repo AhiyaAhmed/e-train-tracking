@@ -64,6 +64,11 @@ service cloud.firestore {
       allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
       allow update, delete: if isSignedIn() && (resource.data.uid == request.auth.uid || isAnyAdmin());
     }
+    match /lostFound/{itemId}/reports/{reportId} {
+      allow create: if isSignedIn();
+      allow read: if isAnyAdmin();
+      allow update, delete: if false;
+    }
 
     // ---- rewards: backend only ----
     match /rewards/{id}            { allow read: if isSignedIn(); allow write: if false; }
