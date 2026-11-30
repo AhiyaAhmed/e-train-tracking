@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive launcher icon (build #24): user-supplied E-Train artwork as the
+     foreground (inset to the 72dp safe zone, so no launcher mask crops the
+     green border or the "One World. One Railway." text) on the navy
+     background. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>
