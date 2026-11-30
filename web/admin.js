@@ -60,11 +60,8 @@ const db = getFirestore(app);
 // Server API (build #24): the Cloud Functions backend cannot deploy on the
 // free Spark plan, so the server is a free Cloudflare Worker. Role changes
 // go to POST /api/admin/set-role with the signed-in user's ID token.
-// TODO (build #24 follow-up): replace REPLACE-WITH-DEPLOYED-SUBDOMAIN with
-// the deployed Worker's workers.dev subdomain after the deploy token is
-// minted and the Worker is live. Do not ship the dashboard with this
-// placeholder URL.
-const WORKER_URL = "https://etrain-tracking.REPLACE-WITH-DEPLOYED-SUBDOMAIN.workers.dev";
+// Worker is LIVE since 2026-11-30: https://etrain-tracking.ahiya341.workers.dev
+const WORKER_URL = "https://etrain-tracking.ahiya341.workers.dev";
 async function setUserRoleFn({ uid, role }) {
   const token = await auth.currentUser.getIdToken();
   const res = await fetch(`${WORKER_URL}/api/admin/set-role`, {
