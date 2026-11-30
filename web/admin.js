@@ -900,8 +900,10 @@ async function renderGps(root) {
   root.innerHTML = note("Community GPS reports are <b>validated server-side</b> " +
     "(coordinates, accuracy ≤ 100 m, speed ≤ 400 km/h, 20 reports / 5 min per user). " +
     "Reports marked <b>pending</b> have low trust and are not used yet. " +
-    "Nothing aggregates reports into a COMMUNITY_LIVE position today — that " +
-    "aggregation does not exist in the backend.") + `<div id="list"></div>`;
+    "Accepted reports are aggregated into COMMUNITY_LIVE positions by the " +
+    "aggregateCommunityGps function (every 2 min) — the code is committed but " +
+    "not deployed yet (Cloud Functions needs the Blaze plan), so no aggregation " +
+    "runs until functions deploy. Accept a report here to mark it accepted.") + `<div id="list"></div>`;
   const host = $("#list", root);
   const table = await renderPaged({
     q: query(collection(db, "globalGpsReports"), orderBy("createdMs", "desc"), limit(PAGE_SIZE)),
