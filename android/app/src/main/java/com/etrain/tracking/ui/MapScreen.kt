@@ -2,6 +2,7 @@ package com.etrain.tracking.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -10,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -153,7 +155,13 @@ fun MapScreen(
             }
         )
 
-        // Search bar + country button
+        // Search bar + country button (build #24 fix: the search field used to
+        // collapse to a sliver on a 360dp phone — the four padding-sized
+        // buttons ate ~240dp, leaving ~90dp, and the placeholder wrapped
+        // into a ~200dp-tall pill. Now: fixed 48dp buttons, the 🔍 lives
+        // INSIDE the field as a trailing icon (tap it for full search), and
+        // the field has a 160dp floor. 360dp math: 360 − 32 side padding −
+        // 3×48 buttons − 3×8 spacing = 160dp for the search field.)
         Row(
             modifier = Modifier.align(Alignment.TopCenter)
                 .padding(top = 48.dp, start = 16.dp, end = 16.dp)
@@ -162,14 +170,25 @@ fun MapScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).defaultMinSize(minWidth = 160.dp),
                 color = Color(0xF01B2436),
                 shape = RoundedCornerShape(16.dp)
             ) {
                 TextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search train, number…") },
+                    placeholder = {
+                        Text(
+                            "Search train, number…",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    trailingIcon = {
+                        IconButton(onClick = onSearchTap) {
+                            Text("🔍", color = Color.White)
+                        }
+                    },
                     singleLine = true,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
@@ -182,38 +201,37 @@ fun MapScreen(
                 )
             }
             Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .background(Color(0xF01B2436), RoundedCornerShape(16.dp))
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xF01B2436))
                     .clickable { showPicker = true }
-                    .padding(horizontal = 14.dp, vertical = 18.dp)
             ) {
                 Text(
                     selectedCountryIso ?: "ALL",
                     color = Color(0xFF34D399),
-                    style = MaterialTheme.typography.labelLarge
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1
                 )
             }
             Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .background(Color(0xF01B2436), RoundedCornerShape(16.dp))
-                    .clickable { onSearchTap() }
-                    .padding(horizontal = 14.dp, vertical = 18.dp)
-            ) {
-                Text("🔍", color = Color.White)
-            }
-            Box(
-                modifier = Modifier
-                    .background(Color(0xF01B2436), RoundedCornerShape(16.dp))
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xF01B2436))
                     .clickable { onAlarmsTap() }
-                    .padding(horizontal = 14.dp, vertical = 18.dp)
             ) {
                 Text("🔔", color = Color.White)
             }
             Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .background(Color(0xF01B2436), RoundedCornerShape(16.dp))
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xF01B2436))
                     .clickable { onSettingsTap() }
-                    .padding(horizontal = 14.dp, vertical = 18.dp)
             ) {
                 Text("⚙", color = Color.White)
             }
