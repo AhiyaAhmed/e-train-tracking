@@ -36,6 +36,7 @@ import com.etrain.tracking.data.eta.EtaResult
 import com.etrain.tracking.data.lostfound.LostFoundRepository
 import com.etrain.tracking.data.model.RailRoute
 import com.etrain.tracking.data.model.TrainPosition
+import com.etrain.tracking.data.repo.FirestoreLiveReader
 import com.etrain.tracking.data.repo.TrainRepository
 import com.etrain.tracking.data.routes.RouteLoader
 import com.etrain.tracking.data.search.TrainSearchRepository
@@ -148,6 +149,13 @@ class MainActivity : ComponentActivity() {
             cache = RoomTrainCache(db.trainPositionDao()),
             routeLoader = routeLoader
         )
+        // Firestore live positions (OFFICIAL_LIVE from syncFeeds,
+        // COMMUNITY_LIVE from aggregateCommunityGps) — pushed, not polled.
+        val liveReader = FirestoreLiveReader(
+            firestore = firestore,
+            cache = repo.cache,
+            scope = lifecycleScope
+        )
         val searchRepo = TrainSearchRepository(routeLoader)
 
         val countryRepo = CountryRepository(
@@ -172,6 +180,7 @@ class MainActivity : ComponentActivity() {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     AppRoot(
                         repo = repo,
+                        liveReader = liveReader,
                         countryRepo = countryRepo,
                         searchRepo = searchRepo,
                         routeLoader = routeLoader,
@@ -194,6 +203,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AppRoot(
     repo: TrainRepository,
+    liveReader: FirestoreLiveReader? = null,
     countryRepo: CountryRepository,
     searchRepo: TrainSearchRepository,
     routeLoader: RouteLoader,
@@ -233,7 +243,15 @@ private fun AppRoot(
 
     var countries by remember { mutableStateOf<List<Country>>(emptyList()) }
     var selectedCountry by remember { mutableStateOf<Country?>(null) }
-    var liveTrains by remember { mutableStateOf<List<TrainPosition>>(emptyList()) }
+    // Two live sources, merged with Firestore winning on a duplicate trainId
+    // (server data is fresher than a local adapter fetch). The map dedupes.
+    var adapterTrains by remember { mutableStateOf<List<TrainPosition>>(emptyList()) }
+    var firestoreTrains by remember { mutableStateOf<List<TrainPosition>>(emptyList()) }
+    val liveTrains = remember(adapterTrains, firestoreTrains) {
+        val byId = adapterTrains.associateBy { it.trainId }.toMutableMap()
+        firestoreTrains.forEach { byId[it.trainId] = it }
+        byId.values.toList()
+    }
     var scheduledTrains by remember { mutableStateOf<List<TrainPosition>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var sourceError by remember { mutableStateOf<String?>(null) }
@@ -250,7 +268,7 @@ private fun AppRoot(
         }.map { it.downgradeIfStale() }.filter { it.isDisplayable }
 
         if (cachedTrains.isNotEmpty()) {
-            liveTrains = cachedTrains
+            adapterTrains = cachedTrains
             loading = false
         }
 
@@ -260,7 +278,7 @@ private fun AppRoot(
         // Step 3: network refresh — failure keeps the cached view
         runCatching {
             val (fresh, health) = repo.refreshAll()
-            liveTrains = repo.forDisplay(fresh)
+            adapterTrains = repo.forDisplay(fresh)
             sourceError = health.filter { !it.ok }
                 .map { "${it.sourceId}: ${it.error}" }
                 .takeIf { it.isNotEmpty() }?.joinToString()
@@ -281,9 +299,16 @@ private fun AppRoot(
             delay(30_000)
             runCatching {
                 val (fresh, _) = repo.refreshAll()
-                liveTrains = repo.forDisplay(fresh)
+                adapterTrains = repo.forDisplay(fresh)
             }
         }
+    }
+
+    // 1c) Firestore live positions (build #23): listener, lifecycle-aware —
+    // stops when this screen leaves composition. No polling.
+    DisposableEffect(liveReader) {
+        liveReader?.start { positions -> firestoreTrains = positions }
+        onDispose { liveReader?.stop() }
     }
 
     // 2) When a country is picked, fetch schedule-estimated positions
