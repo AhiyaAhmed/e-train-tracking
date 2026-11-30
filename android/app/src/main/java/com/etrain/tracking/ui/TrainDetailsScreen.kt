@@ -66,6 +66,7 @@ fun TrainDetailsScreen(
 ) {
     var alarmTarget by remember { mutableStateOf<com.etrain.tracking.data.model.StationStop?>(null) }
     var showChat by remember { mutableStateOf(false) }
+    var showGps by remember { mutableStateOf(false) }
     val zone = zoneOf(route)
     Surface(modifier.fillMaxSize(), color = Bg) {
         Column(Modifier.fillMaxSize()) {
@@ -101,6 +102,12 @@ fun TrainDetailsScreen(
                     IconButton(onClick = { showChat = true }) {
                         Text("💬", color = Color.White)
                     }
+                }
+                // Community GPS (build #23): share this train's live position.
+                // Reports carry route.trainId ("BD:787" etc.) so the server
+                // aggregator's COMMUNITY_LIVE dot merges with this route.
+                IconButton(onClick = { showGps = true }) {
+                    Text("📍", color = Color.White)
                 }
             }
 
@@ -277,6 +284,15 @@ fun TrainDetailsScreen(
                 },
                 onDismiss = { showChat = false }
             )
+        }
+    }
+
+    if (showGps) {
+        ModalBottomSheet(
+            onDismissRequest = { showGps = false },
+            containerColor = Color(0xFF141B2B)
+        ) {
+            GpsSharingSheet(trainId = route.trainId)
         }
     }
 }
