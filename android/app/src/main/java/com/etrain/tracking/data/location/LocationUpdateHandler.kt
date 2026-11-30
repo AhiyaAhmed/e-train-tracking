@@ -12,13 +12,11 @@ import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.functions.FirebaseFunctions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 
 class LocationUpdateHandler private constructor(
     private val appContext: Context,
@@ -96,25 +94,25 @@ class LocationUpdateHandler private constructor(
 
         GpsDatabase.get(appContext).gpsDao().insert(PendingGpsReportEntity.from(report))
 
+        // Build #24: the submitGpsReport callable does not exist (Cloud
+        // Functions cannot deploy on Spark) — reports go to the free
+        // Cloudflare Worker instead (WorkerApi, same validation/trust).
         runCatching {
-            FirebaseFunctions.getInstance()
-                .getHttpsCallable("submitGpsReport")
-                .call(
-                    mapOf(
-                        "trainId" to report.trainId,
-                        "lat" to report.latitude,
-                        "lon" to report.longitude,
-                        "speedMps" to report.speedMps,
-                        "accuracyM" to report.accuracyMeters
-                    )
-                ).await()
+            WorkerApi.submitGpsReport(
+                trainId = report.trainId,
+                lat = report.latitude,
+                lon = report.longitude,
+                speedMps = report.speedMps,
+                accuracyM = report.accuracyMeters
+            )
         }.onSuccess { result ->
-            val accepted = (result.data as? Map<*, *>)?.get("accepted") == true
-            if (accepted) {
+            if (result.stored) {
+                // Stored whether accepted or pending (trust is server-side)
+                // — a stored report must not be re-sent, or it duplicates.
                 GpsDatabase.get(appContext).gpsDao().markSubmitted(report.reportId)
             } else {
                 GpsDatabase.get(appContext).gpsDao()
-                    .recordError(report.reportId, "rejected by server")
+                    .recordError(report.reportId, result.error ?: "rejected by server")
             }
         }.onFailure { e ->
             Log.e(TAG, "GPS submit failed", e)
