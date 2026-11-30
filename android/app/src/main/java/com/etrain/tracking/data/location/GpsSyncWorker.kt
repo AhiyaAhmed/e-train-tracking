@@ -3,8 +3,6 @@ package com.etrain.tracking.data.location
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.google.firebase.functions.FirebaseFunctions
-import kotlinx.coroutines.tasks.await
 
 class GpsSyncWorker(
     context: Context,
@@ -16,34 +14,27 @@ class GpsSyncWorker(
         val pending = db.gpsDao().readPending(100)
         if (pending.isEmpty()) return Result.success()
 
-        val callable = FirebaseFunctions.getInstance()
-            .getHttpsCallable("submitGpsReport")
-
         var sent = 0
         var failed = 0
 
         for (row in pending) {
-            try {
-                val res = callable.call(
-                    mapOf(
-                        "trainId" to row.trainId,
-                        "lat" to row.latitude,
-                        "lon" to row.longitude,
-                        "speedMps" to row.speedMps,
-                        "accuracyM" to row.accuracyMeters
-                    )
-                ).await()
-
-                val accepted = (res.data as? Map<*, *>)?.get("accepted") == true
-                if (accepted) {
-                    db.gpsDao().markSubmitted(row.reportId)
-                    sent++
-                } else {
-                    db.gpsDao().recordError(row.reportId, "rejected by server")
-                    failed++
-                }
-            } catch (e: Exception) {
-                db.gpsDao().recordError(row.reportId, e.message)
+            // Build #24: the submitGpsReport callable does not exist (Cloud
+            // Functions cannot deploy on Spark) — reports go to the free
+            // Cloudflare Worker instead (WorkerApi, same validation/trust).
+            val res = WorkerApi.submitGpsReport(
+                trainId = row.trainId,
+                lat = row.latitude,
+                lon = row.longitude,
+                speedMps = row.speedMps,
+                accuracyM = row.accuracyMeters
+            )
+            if (res.stored) {
+                // Stored whether accepted or pending (trust is server-side)
+                // — a stored report must not be re-sent, or it duplicates.
+                db.gpsDao().markSubmitted(row.reportId)
+                sent++
+            } else {
+                db.gpsDao().recordError(row.reportId, res.error)
                 failed++
             }
         }
