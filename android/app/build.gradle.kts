@@ -22,6 +22,21 @@ android {
         buildConfigField("String", "API_BASE", "\"https://us-central1-etrain-prod.cloudfunctions.net\"")
     }
     signingConfigs {
+        // Stable debug keystore (build #23): Gradle's default debug keystore
+        // (~/.android/debug.keystore) is auto-created and WIPED on every VM
+        // replacement, so each rebuild signed with a NEW cert and the
+        // restricted Android API key blocked the app (v1.12.1 -> v1.14.0).
+        // This file lives in the repo; its SHA-1 is on the key allowlist.
+        // Standard debug passwords ("android") — a debug key is not secret.
+        // NOTE: AGP auto-creates a "debug" signing config, so configure the
+        // existing one with getByName — create("debug") fails the build.
+        getByName("debug") {
+            // Path is relative to android/app/ -> ../../ = project root.
+            storeFile = file("../../debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             val ksPath = System.getenv("KEYSTORE_PATH") ?: "../release.keystore"
             storeFile = file(ksPath)
@@ -43,6 +58,7 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
