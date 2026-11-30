@@ -7,9 +7,13 @@
  *
  * SECURITY (from the master prompt, enforced here + in the backend):
  * - Roles live ONLY as the `role` custom claim on the Auth user. The client
- *   NEVER assigns roles. The only role change path is the `setUserRole`
- *   callable (functions/src/index.ts): it checks ctx.auth.token.role ===
- *   'SUPER_ADMIN', sets the custom claim, and writes an adminAuditLogs entry.
+ *   NEVER assigns roles. The only role change path is the Worker's
+ *   POST /api/admin/set-role (see setUserRoleFn below): it checks the
+ *   caller's token role === 'SUPER_ADMIN'. NOTE (build #24): a Worker
+ *   cannot set Auth custom claims with a user ID token (Identity Toolkit
+ *   returns 400 INSUFFICIENT_PERMISSION) — until that is solved, the
+ *   endpoint answers 501 and role changes go through Muse's admin access
+ *   (ADC) or the Firebase Console.
  * - After a role change the target user must sign out and back in (or refresh
  *   the token) before the new claim appears in their ID token.
  * - Firestore rules remain the authority: e.g. dataSources writes are
@@ -47,15 +51,31 @@ import {
   query, orderBy, limit, startAfter, setDoc, updateDoc, deleteDoc,
   collectionGroup, Timestamp,
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
-import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 import { firebaseConfig } from "./admin-config.js";
 
 /* ---------- app / services ---------- */
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-const functions = getFunctions(app, "us-central1"); // setUserRole lives in us-central1
-const setUserRoleFn = httpsCallable(functions, "setUserRole");
+// Server API (build #24): the Cloud Functions backend cannot deploy on the
+// free Spark plan, so the server is a free Cloudflare Worker. Role changes
+// go to POST /api/admin/set-role with the signed-in user's ID token.
+// TODO (build #24 follow-up): replace REPLACE-WITH-DEPLOYED-SUBDOMAIN with
+// the deployed Worker's workers.dev subdomain after the deploy token is
+// minted and the Worker is live. Do not ship the dashboard with this
+// placeholder URL.
+const WORKER_URL = "https://etrain-tracking.REPLACE-WITH-DEPLOYED-SUBDOMAIN.workers.dev";
+async function setUserRoleFn({ uid, role }) {
+  const token = await auth.currentUser.getIdToken();
+  const res = await fetch(`${WORKER_URL}/api/admin/set-role`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ uid, role }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Role change failed (HTTP ${res.status})`);
+  return { data };
+}
 
 const ROLES = ["SUPER_ADMIN", "COUNTRY_ADMIN", "DATA_MANAGER", "MODERATOR", "SUPPORT", "USER"];
 const ROLE_LABEL = {
@@ -553,7 +573,7 @@ async function renderOperators(root) {
 }
 
 /* ---------- section: data sources ---------- */
-/* dataSources docs (read by functions/src/index.ts syncFeeds):
+/* dataSources docs (read by the Worker syncFeeds — ported from functions/src/index.ts):
    {sourceId, url, kind: "gtfs-rt" | "json", apiKeySecret?, enabled}.
    Rules: read is public; WRITE is SUPER_ADMIN only. DATA_MANAGER sees this
    section read-only. apiKeySecret is only the NAME of a server secret — the
@@ -892,18 +912,18 @@ async function renderTimetables(root) {
 }
 
 /* ---------- section: GPS reports ---------- */
-/* globalGpsReports docs (written by the submitGpsReport callable):
+/* globalGpsReports docs (written by the Worker POST /api/gps-report):
    {uid, trainId, lat, lon, speedMps, accuracyM, trust, status
     ("accepted" | "pending"), createdMs, createdAt}.
-   Rules: read/update/delete isAnyAdmin; create is callable-only. */
+   Rules: read/update/delete isAnyAdmin; create is server-Worker-only. */
 async function renderGps(root) {
   root.innerHTML = note("Community GPS reports are <b>validated server-side</b> " +
     "(coordinates, accuracy ≤ 100 m, speed ≤ 400 km/h, 20 reports / 5 min per user). " +
     "Reports marked <b>pending</b> have low trust and are not used yet. " +
     "Accepted reports are aggregated into COMMUNITY_LIVE positions by the " +
-    "aggregateCommunityGps function (every 2 min) — the code is committed but " +
-    "not deployed yet (Cloud Functions needs the Blaze plan), so no aggregation " +
-    "runs until functions deploy. Accept a report here to mark it accepted.") + `<div id="list"></div>`;
+    "Worker cron (every 2 min). NOTE (build #24): the Worker is built but " +
+    "not deployed yet — it needs a Cloudflare deploy token — so no " +
+    "aggregation runs until it is live. Accept a report here to mark it accepted.") + `<div id="list"></div>`;
   const host = $("#list", root);
   const table = await renderPaged({
     q: query(collection(db, "globalGpsReports"), orderBy("createdMs", "desc"), limit(PAGE_SIZE)),
@@ -1064,7 +1084,8 @@ async function renderModeration(root) {
  * - users/{uid} may be read/updated ONLY by that user themself, so an admin
  *   CANNOT list users from Firestore and there is no list-users callable.
  *   Role changes therefore need the target user's UID, entered below.
- * - The only role change path is the setUserRole callable (super-admin only).
+ * - The only role change path is the Worker POST /api/admin/set-role
+ *   (super-admin only; see the 501 note in the header comment).
  *   It sets the Auth custom claim and writes adminAuditLogs.
  * - The target must sign out and back in before the new role claim appears
  *   in their ID token. */
