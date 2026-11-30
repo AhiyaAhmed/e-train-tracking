@@ -19,12 +19,9 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "0.1.0"
-        buildConfigField("String", "API_BASE", "\"https://etrain-tracking.REPLACE-WITH-DEPLOYED-SUBDOMAIN.workers.dev\"")
-        // TODO (build #24 follow-up): the Worker is built but NOT deployed yet
-        // — deploying needs a Cloudflare API token with Workers Scripts:Edit
-        // (the saved token is Workers-AI-only). After the deploy, replace
-        // REPLACE-WITH-DEPLOYED-SUBDOMAIN with the real workers.dev subdomain
-        // and rebuild. Do NOT release an APK with this placeholder URL.
+        buildConfigField("String", "API_BASE", "\"https://etrain-tracking.ahiya341.workers.dev\"")
+        // Worker is LIVE (deployed 2026-11-30 via the Cloudflare REST API
+        // with the etrain-worker-deploy token): https://etrain-tracking.ahiya341.workers.dev
     }
     signingConfigs {
         // Stable debug keystore (build #23): Gradle's default debug keystore
