@@ -4,10 +4,12 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,11 +51,13 @@ import com.etrain.tracking.ui.MapScreen
 import com.etrain.tracking.ui.RouteImportScreen
 import com.etrain.tracking.ui.RouteManagerScreen
 import com.etrain.tracking.ui.SearchScreen
+import com.etrain.tracking.ui.SplashScreen
 import com.etrain.tracking.ui.TrainDetailsScreen
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -76,6 +80,12 @@ private val ETrainColors = darkColorScheme(
 
 class MainActivity : ComponentActivity() {
 
+    // Startup splash (build #24): the Android 12 system splash (launcher
+    // icon on navy) stays on screen until the initial load finishes — the
+    // Compose splash (full artwork) then takes over from the same state.
+    private val splashStartMs = SystemClock.uptimeMillis()
+    @Volatile private var splashKeepOnScreen = true
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleStore.wrapWithSaved(newBase))
     }
@@ -90,6 +100,8 @@ class MainActivity : ComponentActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Must run before super.onCreate() — hands the system splash to us.
+        installSplashScreen().setKeepOnScreenCondition { splashKeepOnScreen }
         super.onCreate(savedInstanceState)
 
         // Diagnostic: if the app crashes, show the stack trace on screen
@@ -185,6 +197,8 @@ class MainActivity : ComponentActivity() {
                         searchRepo = searchRepo,
                         routeLoader = routeLoader,
                         authRepo = AuthRepository(),
+                        splashStartMs = splashStartMs,
+                        onSplashDone = { splashKeepOnScreen = false },
                         onRequestLocation = {
                             locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
                         }
@@ -208,6 +222,8 @@ private fun AppRoot(
     searchRepo: TrainSearchRepository,
     routeLoader: RouteLoader,
     authRepo: AuthRepository,
+    splashStartMs: Long,
+    onSplashDone: () -> Unit,
     onRequestLocation: () -> Unit
 ) {
     var authState by remember { mutableStateOf<AuthState>(AuthState.SignedOut) }
@@ -254,42 +270,57 @@ private fun AppRoot(
     }
     var scheduledTrains by remember { mutableStateOf<List<TrainPosition>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var showSplash by remember { mutableStateOf(true) }
     var sourceError by remember { mutableStateOf<String?>(null) }
     var showSearch by remember { mutableStateOf(false) }
     var detailsRoute by remember { mutableStateOf<RailRoute?>(null) }
     var detailsEta by remember { mutableStateOf<EtaResult?>(null) }
     var panToStation by remember { mutableStateOf<LatLng?>(null) }
 
-    // 1) Initial load: cache-first, then countries, then live refresh
+    // 1) Initial load: cache-first, then countries, then live refresh.
+    // The splash stays up until this finishes AND ~800ms have passed since
+    // launch (minimum display so it never just flashes — no artificial
+    // fixed sleep: if init took longer, there is no extra wait at all).
+    // The finally + NonCancellable guarantee the splash always dismisses,
+    // even if a step throws or the effect is cancelled.
     LaunchedEffect(Unit) {
-        // Step 1: offline-first — show cached data before touching the network
-        val cachedTrains = withContext(Dispatchers.IO) {
-            runCatching { repo.cache.readAll() }.getOrDefault(emptyList())
-        }.map { it.downgradeIfStale() }.filter { it.isDisplayable }
+        try {
+            // Step 1: offline-first — show cached data before touching the network
+            val cachedTrains = withContext(Dispatchers.IO) {
+                runCatching { repo.cache.readAll() }.getOrDefault(emptyList())
+            }.map { it.downgradeIfStale() }.filter { it.isDisplayable }
 
-        if (cachedTrains.isNotEmpty()) {
-            adapterTrains = cachedTrains
+            if (cachedTrains.isNotEmpty()) {
+                adapterTrains = cachedTrains
+                loading = false
+            }
+
+            // Step 2: countries (CountryRepository নিজেই cache-first)
+            countries = runCatching { countryRepo.countries() }.getOrDefault(emptyList())
+
+            // Step 3: network refresh — failure keeps the cached view
+            runCatching {
+                val (fresh, health) = repo.refreshAll()
+                adapterTrains = repo.forDisplay(fresh)
+                sourceError = health.filter { !it.ok }
+                    .map { "${it.sourceId}: ${it.error}" }
+                    .takeIf { it.isNotEmpty() }?.joinToString()
+            }.onFailure {
+                sourceError = it.message
+            }
+
+            // Search index prewarm (BD + FI routes cached for cold search)
+            runCatching { searchRepo.prewarm() }
+
             loading = false
+        } finally {
+            withContext(NonCancellable) {
+                val elapsed = SystemClock.uptimeMillis() - splashStartMs
+                if (elapsed < 800L) delay(800L - elapsed)
+                showSplash = false
+                onSplashDone()
+            }
         }
-
-        // Step 2: countries (CountryRepository নিজেই cache-first)
-        countries = runCatching { countryRepo.countries() }.getOrDefault(emptyList())
-
-        // Step 3: network refresh — failure keeps the cached view
-        runCatching {
-            val (fresh, health) = repo.refreshAll()
-            adapterTrains = repo.forDisplay(fresh)
-            sourceError = health.filter { !it.ok }
-                .map { "${it.sourceId}: ${it.error}" }
-                .takeIf { it.isNotEmpty() }?.joinToString()
-        }.onFailure {
-            sourceError = it.message
-        }
-
-        // Search index prewarm (BD + FI routes cached for cold search)
-        runCatching { searchRepo.prewarm() }
-
-        loading = false
     }
 
     // 1b) Live refresh: re-fetch positions every 30s so the dots move
@@ -326,7 +357,10 @@ private fun AppRoot(
     }
 
     Box(Modifier.fillMaxSize()) {
-        if (loading && liveTrains.isEmpty()) {
+        if (showSplash) {
+            // Full artwork splash while the app initializes (build #24).
+            SplashScreen()
+        } else if (loading && liveTrains.isEmpty()) {
             CircularProgressIndicator(
                 modifier = Modifier.align(Alignment.Center),
                 color = MaterialTheme.colorScheme.primary
