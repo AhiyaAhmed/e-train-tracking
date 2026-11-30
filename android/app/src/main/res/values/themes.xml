@@ -11,5 +11,12 @@
         <item name="android:windowBackground">#FF0A1020</item>
         <item name="android:statusBarColor">#FF0A1020</item>
         <item name="android:navigationBarColor">#FF0A1020</item>
+        <!-- Android 12 SplashScreen API (build #24): system splash shows the
+             launcher icon on the navy background while the app starts; the
+             Compose splash (full artwork) takes over from there. -->
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="android:windowSplashScreenAnimationDuration">800</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/splash_background</item>
     </style>
 </resources>
