@@ -19,7 +19,12 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "0.1.0"
-        buildConfigField("String", "API_BASE", "\"https://us-central1-etrain-prod.cloudfunctions.net\"")
+        buildConfigField("String", "API_BASE", "\"https://etrain-tracking.REPLACE-WITH-DEPLOYED-SUBDOMAIN.workers.dev\"")
+        // TODO (build #24 follow-up): the Worker is built but NOT deployed yet
+        // — deploying needs a Cloudflare API token with Workers Scripts:Edit
+        // (the saved token is Workers-AI-only). After the deploy, replace
+        // REPLACE-WITH-DEPLOYED-SUBDOMAIN with the real workers.dev subdomain
+        // and rebuild. Do NOT release an APK with this placeholder URL.
     }
     signingConfigs {
         // Stable debug keystore (build #23): Gradle's default debug keystore
@@ -111,6 +116,9 @@ dependencies {
     // lite-compatible binding or a relocated (shaded) protobuf runtime.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
     implementation("androidx.work:work-runtime-ktx:2.9.0")
+
+    // Android 12 SplashScreen API (build #24): system splash at launch
+    implementation("androidx.core:core-splashscreen:1.0.1")
 
     // Coil — image loading (Lost & Found item photos, when a photoUrl exists)
     implementation("io.coil-kt:coil-compose:2.6.0")
