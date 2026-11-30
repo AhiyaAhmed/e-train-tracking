@@ -1,0 +1,9 @@
+# E-Train Tracking — Cloudflare Worker server
+# Free Workers plan. The script is deployed with `wrangler deploy` or the
+# Cloudflare REST API (see README.md). Secrets are NEVER in this file.
+name = "etrain-tracking"
+main = "dist/index.js"
+compatibility_date = "2026-11-30"
+
+[triggers]
+crons = ["*/2 * * * *"]
