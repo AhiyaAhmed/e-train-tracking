@@ -10,12 +10,16 @@ service cloud.firestore {
       return role() in ['SUPER_ADMIN','COUNTRY_ADMIN','DATA_MANAGER','MODERATOR','SUPPORT'];
     }
     function isSuperAdmin() { return role() == 'SUPER_ADMIN'; }
+    // The Cloudflare Worker signs in as a dedicated service user whose
+    // ID-token claim is role=SERVER (build #24). It is the only server
+    // writer now that Cloud Functions cannot deploy on the free Spark plan.
+    function isServer() { return role() == 'SERVER'; }
 
     // ---- public reference data (read-only for clients) ----
     match /countries/{id}       { allow read: if true; allow write: if isAnyAdmin(); }
     match /railOperators/{id}   { allow read: if true; allow write: if isAnyAdmin(); }
     match /dataSources/{id}     { allow read: if true; allow write: if isSuperAdmin(); }
-    match /sourceHealth/{id}    { allow read: if isSignedIn(); allow write: if false; }
+    match /sourceHealth/{id}    { allow read: if isSignedIn(); allow write: if isServer(); }
     match /globalTrains/{id}    { allow read: if true; allow write: if isAnyAdmin(); }
     match /globalStations/{id}  { allow read: if true; allow write: if isAnyAdmin(); }
     match /globalRoutes/{id}    { allow read: if true; allow write: if isAnyAdmin(); }
@@ -24,20 +28,21 @@ service cloud.firestore {
     match /translations/{id}    { allow read: if true; allow create: if isSignedIn(); allow update: if isAnyAdmin(); }
 
     // ---- live data: clients read, only backend writes ----
-    match /globalLivePositions/{id} { allow read: if isSignedIn(); allow write: if false; }
+    match /globalLivePositions/{id} { allow read: if isSignedIn(); allow write: if isServer(); }
     match /globalTripUpdates/{id}   { allow read: if true; allow write: if false; }
     match /globalServiceAlerts/{id} { allow read: if true; allow write: if isAnyAdmin(); }
 
     // ---- community GPS ----
     match /globalGpsReports/{id} {
-      allow read: if isAnyAdmin();
-      allow create: if false;                 // only via Callable Function
+      allow read: if isAnyAdmin() || isServer();
+      allow create: if isServer();               // only via the server Worker
       allow update, delete: if isAnyAdmin();
     }
 
     // ---- per-user data ----
     match /users/{uid} {
-      allow read, update: if isSignedIn() && request.auth.uid == uid;
+      allow read: if (isSignedIn() && request.auth.uid == uid) || isServer();
+      allow update: if isSignedIn() && request.auth.uid == uid;
       allow create: if isSignedIn() && request.auth.uid == uid
                     && !('role' in request.resource.data);
       allow delete: if isSignedIn() && request.auth.uid == uid;
@@ -76,7 +81,7 @@ service cloud.firestore {
                                      allow write: if false; }
 
     // ---- admin ----
-    match /adminAuditLogs/{id} { allow read: if isAnyAdmin(); allow write: if false; }
+    match /adminAuditLogs/{id} { allow read: if isAnyAdmin(); allow write: if isServer(); }
     match /systemSettings/{id} { allow read: if isSignedIn(); allow write: if isSuperAdmin(); }
 
     match /{document=**} { allow read, write: if false; }
